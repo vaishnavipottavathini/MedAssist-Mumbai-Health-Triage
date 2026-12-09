@@ -1,0 +1,182 @@
+[
+  {
+    "key": "abdominal_pain",
+    "label": "Abdominal Pain"
+  },
+  {
+    "key": "acid_taste",
+    "label": "Acid Taste"
+  },
+  {
+    "key": "back_pain",
+    "label": "Back Pain"
+  },
+  {
+    "key": "bloating",
+    "label": "Bloating"
+  },
+  {
+    "key": "blurred_vision",
+    "label": "Blurred Vision"
+  },
+  {
+    "key": "body_ache",
+    "label": "Body Ache"
+  },
+  {
+    "key": "burning_sensation",
+    "label": "Burning Sensation"
+  },
+  {
+    "key": "burning_urination",
+    "label": "Burning Urination"
+  },
+  {
+    "key": "chest_tightness",
+    "label": "Chest Tightness"
+  },
+  {
+    "key": "chills",
+    "label": "Chills"
+  },
+  {
+    "key": "diarrhea",
+    "label": "Diarrhea"
+  },
+  {
+    "key": "dizziness",
+    "label": "Dizziness"
+  },
+  {
+    "key": "dry_cough",
+    "label": "Dry Cough"
+  },
+  {
+    "key": "dry_mouth",
+    "label": "Dry Mouth"
+  },
+  {
+    "key": "dry_skin",
+    "label": "Dry Skin"
+  },
+  {
+    "key": "excessive_thirst",
+    "label": "Excessive Thirst"
+  },
+  {
+    "key": "eye_discharge",
+    "label": "Eye Discharge"
+  },
+  {
+    "key": "eye_strain",
+    "label": "Eye Strain"
+  },
+  {
+    "key": "fatigue",
+    "label": "Fatigue"
+  },
+  {
+    "key": "frequent_urination",
+    "label": "Frequent Urination"
+  },
+  {
+    "key": "headache",
+    "label": "Headache"
+  },
+  {
+    "key": "heartburn",
+    "label": "Heartburn"
+  },
+  {
+    "key": "high_fever",
+    "label": "High Fever"
+  },
+  {
+    "key": "itching",
+    "label": "Itching"
+  },
+  {
+    "key": "itchy_eyes",
+    "label": "Itchy Eyes"
+  },
+  {
+    "key": "light_sensitivity",
+    "label": "Light Sensitivity"
+  },
+  {
+    "key": "loss_of_appetite",
+    "label": "Loss Of Appetite"
+  },
+  {
+    "key": "low_fever",
+    "label": "Low Fever"
+  },
+  {
+    "key": "mild_cough",
+    "label": "Mild Cough"
+  },
+  {
+    "key": "mild_headache",
+    "label": "Mild Headache"
+  },
+  {
+    "key": "nasal_congestion",
+    "label": "Nasal Congestion"
+  },
+  {
+    "key": "nausea",
+    "label": "Nausea"
+  },
+  {
+    "key": "neck_stiffness",
+    "label": "Neck Stiffness"
+  },
+  {
+    "key": "pelvic_pain",
+    "label": "Pelvic Pain"
+  },
+  {
+    "key": "red_eyes",
+    "label": "Red Eyes"
+  },
+  {
+    "key": "redness",
+    "label": "Redness"
+  },
+  {
+    "key": "runny_nose",
+    "label": "Runny Nose"
+  },
+  {
+    "key": "shortness_of_breath",
+    "label": "Shortness Of Breath"
+  },
+  {
+    "key": "skin_rash",
+    "label": "Skin Rash"
+  },
+  {
+    "key": "sneezing",
+    "label": "Sneezing"
+  },
+  {
+    "key": "sore_throat",
+    "label": "Sore Throat"
+  },
+  {
+    "key": "throbbing_headache",
+    "label": "Throbbing Headache"
+  },
+  {
+    "key": "vomiting",
+    "label": "Vomiting"
+  },
+  {
+    "key": "watery_eyes",
+    "label": "Watery Eyes"
+  },
+  {
+    "key": "wheezing",
+    "label": "Wheezing"
+  }
+]

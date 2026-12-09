@@ -1,0 +1,158 @@
+{
+  "Common Cold": {
+    "specialist": "General Physician",
+    "urgency": "Low",
+    "description": "A mild viral infection of the nose and throat.",
+    "precautions": [
+      "Stay hydrated with warm water, broth, or herbal tea.",
+      "Get plenty of rest and use steam inhalation for nasal relief.",
+      "Consult a doctor if fever persists beyond 3 days."
+    ],
+    "red_flags": ["high_fever", "shortness_of_breath", "chest_pain"],
+    "core_symptoms": ["runny_nose", "sneezing", "sore_throat", "mild_cough", "nasal_congestion"],
+    "optional_symptoms": ["low_fever", "fatigue", "mild_headache"]
+  },
+  "Seasonal Flu (Influenza)": {
+    "specialist": "General Physician",
+    "urgency": "Medium",
+    "description": "A contagious viral respiratory illness causing sudden fever and body aches.",
+    "precautions": [
+      "Rest at home, drink fluids, and monitor temperature regularly.",
+      "Avoid close contact with vulnerable family members until fever-free.",
+      "See a General Physician if breathing becomes difficult."
+    ],
+    "red_flags": ["shortness_of_breath", "chest_pain", "confusion"],
+    "core_symptoms": ["high_fever", "body_ache", "chills", "fatigue", "dry_cough"],
+    "optional_symptoms": ["headache", "sore_throat", "runny_nose"]
+  },
+  "Migraine": {
+    "specialist": "Neurologist",
+    "urgency": "Medium",
+    "description": "A neurological headache often felt on one side with light sensitivity or nausea.",
+    "precautions": [
+      "Rest in a quiet, darkened room away from bright screens.",
+      "Apply a cool compress to your forehead and stay hydrated.",
+      "Track trigger foods, sleep changes, and stress to discuss with a Neurologist."
+    ],
+    "red_flags": ["confusion", "blurred_vision", "high_fever"],
+    "core_symptoms": ["throbbing_headache", "light_sensitivity", "nausea", "blurred_vision"],
+    "optional_symptoms": ["dizziness", "fatigue", "headache"]
+  },
+  "Tension Headache": {
+    "specialist": "General Physician",
+    "urgency": "Low",
+    "description": "A dull, band-like headache commonly linked to stress, posture, or eye strain.",
+    "precautions": [
+      "Take screen breaks every 30 minutes and gently stretch neck/shoulders.",
+      "Drink water and ensure 7-8 hours of sleep.",
+      "Consult a doctor if headaches occur several times a week."
+    ],
+    "red_flags": ["confusion", "blurred_vision"],
+    "core_symptoms": ["headache", "neck_stiffness", "fatigue"],
+    "optional_symptoms": ["dizziness", "eye_strain"]
+  },
+  "Gastroenteritis (Stomach Flu)": {
+    "specialist": "Gastroenterologist",
+    "urgency": "Medium",
+    "description": "Inflammation of the stomach and intestines causing cramps, nausea, or diarrhea.",
+    "precautions": [
+      "Sip Oral Rehydration Solution (ORS) frequently in small amounts.",
+      "Stick to bland foods (rice, toast, bananas) and avoid dairy/spicy meals.",
+      "Seek medical care if unable to keep fluids down for 24 hours."
+    ],
+    "red_flags": ["severe_dehydration", "high_fever", "severe_abdominal_pain"],
+    "core_symptoms": ["nausea", "vomiting", "diarrhea", "abdominal_pain"],
+    "optional_symptoms": ["low_fever", "fatigue", "loss_of_appetite"]
+  },
+  "Acid Reflux (GERD)": {
+    "specialist": "Gastroenterologist",
+    "urgency": "Low",
+    "description": "Stomach acid flowing back into the esophagus, causing heartburn after meals.",
+    "precautions": [
+      "Eat smaller meals and avoid lying down for 2-3 hours after eating.",
+      "Limit spicy, fried, and caffeinated foods.",
+      "Book a Gastroenterologist visit if heartburn occurs more than twice a week."
+    ],
+    "red_flags": ["chest_pain", "shortness_of_breath"],
+    "core_symptoms": ["heartburn", "acid_taste", "bloating", "abdominal_pain"],
+    "optional_symptoms": ["nausea", "sore_throat", "dry_cough"]
+  },
+  "Allergic Rhinitis": {
+    "specialist": "ENT Specialist",
+    "urgency": "Low",
+    "description": "An allergic reaction to pollen, dust, or dander causing sneezing and itchy eyes.",
+    "precautions": [
+      "Keep windows closed during high-pollen hours and wash bedding weekly.",
+      "Use a saline nasal spray to clear irritants.",
+      "Consult an ENT Specialist for targeted allergy management."
+    ],
+    "red_flags": ["shortness_of_breath", "wheezing"],
+    "core_symptoms": ["sneezing", "itchy_eyes", "runny_nose", "nasal_congestion"],
+    "optional_symptoms": ["sore_throat", "fatigue"]
+  },
+  "Skin Dermatitis / Eczema": {
+    "specialist": "Dermatologist",
+    "urgency": "Low",
+    "description": "Inflamed, itchy, or red skin triggered by dryness, soaps, or allergens.",
+    "precautions": [
+      "Apply a gentle, fragrance-free moisturizer immediately after bathing.",
+      "Avoid harsh soaps, hot water, and scratching affected skin.",
+      "See a Dermatologist if rash spreads or shows signs of infection."
+    ],
+    "red_flags": ["high_fever", "swelling_face"],
+    "core_symptoms": ["skin_rash", "itching", "dry_skin", "redness"],
+    "optional_symptoms": ["burning_sensation"]
+  },
+  "Asthma / Bronchial Flare": {
+    "specialist": "Pulmonologist",
+    "urgency": "High",
+    "description": "Airway inflammation causing wheezing, tight chest, and shortness of breath.",
+    "precautions": [
+      "Sit upright, stay calm, and avoid smoke, dust, and cold air.",
+      "Use prescribed rescue inhaler if you have an existing asthma plan.",
+      "Seek urgent Pulmonologist or emergency evaluation if breathing worsens."
+    ],
+    "red_flags": ["shortness_of_breath", "chest_pain", "wheezing"],
+    "core_symptoms": ["wheezing", "shortness_of_breath", "chest_tightness", "dry_cough"],
+    "optional_symptoms": ["fatigue"]
+  },
+  "Urinary Tract Infection (UTI)": {
+    "specialist": "Urologist",
+    "urgency": "Medium",
+    "description": "A bacterial infection in the urinary tract causing burning or frequent urination.",
+    "precautions": [
+      "Drink plenty of water to help flush bacteria from the urinary tract.",
+      "Do not delay urination and avoid irritating caffeinated drinks.",
+      "See a Urologist or physician promptly for urine testing and antibiotics."
+    ],
+    "red_flags": ["high_fever", "back_pain", "vomiting"],
+    "core_symptoms": ["burning_urination", "frequent_urination", "pelvic_pain"],
+    "optional_symptoms": ["low_fever", "fatigue", "back_pain"]
+  },
+  "Conjunctivitis (Pink Eye)": {
+    "specialist": "Ophthalmologist",
+    "urgency": "Low",
+    "description": "Irritation or infection of the eye lining causing redness and watery discharge.",
+    "precautions": [
+      "Avoid rubbing your eyes and wash hands frequently with soap.",
+      "Do not share towels, pillowcases, or eye drops; pause contact lenses.",
+      "Visit an Ophthalmologist if eye pain or vision changes occur."
+    ],
+    "red_flags": ["blurred_vision", "severe_eye_pain"],
+    "core_symptoms": ["red_eyes", "itchy_eyes", "eye_discharge", "watery_eyes"],
+    "optional_symptoms": ["light_sensitivity"]
+  },
+  "Dehydration / Heat Exhaustion": {
+    "specialist": "General Physician",
+    "urgency": "Medium",
+    "description": "Fluid and electrolyte loss causing dizziness, weakness, and dry mouth.",
+    "precautions": [
+      "Move to a cool, shaded area and sip water or electrolyte solution.",
+      "Loosen tight clothing and rest until dizziness subsides.",
+      "Seek urgent care if confusion or fainting occurs."
+    ],
+    "red_flags": ["confusion", "fainting", "chest_pain"],
+    "core_symptoms": ["dizziness", "dry_mouth", "fatigue", "excessive_thirst"],
+    "optional_symptoms": ["headache", "nausea"]
+  }
+}

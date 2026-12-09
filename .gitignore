@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+medassist.db
+.env
+Thumbs.db
+.DS_Store

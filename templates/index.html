@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedAssist — Smart Healthcare Symptom Checker &amp; Appointment Portal</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-icon">+</span>
+        <div>
+          <div class="brand-name">MedAssist</div>
+          <div class="brand-sub">AI Symptom Triage &amp; Appointment Portal</div>
+        </div>
+      </div>
+      <nav class="nav-tabs" aria-label="Primary navigation">
+        <button class="nav-btn active" data-tab="checker">Symptom Checker</button>
+        <button class="nav-btn" data-tab="chatbot">MedAssist Chatbot</button>
+        <button class="nav-btn" data-tab="doctors">Doctors &amp; Booking</button>
+        <button class="nav-btn" data-tab="appointments">
+          My Appointments <span id="apptCountBadge" class="badge-count">0</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content no-print">
+    <div class="disclaimer-banner">
+      <strong>Medical Disclaimer:</strong> MedAssist is an educational AI triage tool for preliminary guidance and appointment routing—always consult a qualified doctor for medical diagnosis.
+    </div>
+
+    <!-- TAB 1: SYMPTOM CHECKER -->
+    <section id="tab-checker" class="tab-panel active">
+      <div class="grid-two">
+        <div class="card">
+          <div class="card-header">
+            <h2>1. Select Your Symptoms</h2>
+            <span id="selectedCount" class="pill-muted">0 selected</span>
+          </div>
+          <p class="muted">Search or click the symptoms you are currently experiencing, then run our Random Forest ML analyzer.</p>
+
+          <div class="search-row">
+            <input type="text" id="symptomSearch" placeholder="Search symptoms (e.g. fever, headache, rash)..." />
+            <button id="clearSymptomsBtn" class="btn-secondary" type="button">Clear</button>
+          </div>
+
+          <div id="symptomGrid" class="symptom-grid"></div>
+
+          <div class="action-row">
+            <button id="analyzeBtn" class="btn-primary" type="button">Analyze Symptoms with ML</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>2. Assessment &amp; Output</h2>
+            <span id="urgencyBadge" class="urgency-pill hidden">Low Urgency</span>
+          </div>
+
+          <div id="predictionEmpty" class="empty-state">
+            <div class="empty-icon">🩺</div>
+            <p>Select one or more symptoms on the left and click <strong>Analyze Symptoms with ML</strong> to view predicted conditions, confidence scores, and recommended specialists.</p>
+          </div>
+
+          <div id="predictionResult" class="hidden">
+            <h3>Top Possible Conditions</h3>
+            <div id="conditionsList" class="conditions-list"></div>
+
+            <div class="info-box">
+              <h4>Recommended Specialist</h4>
+              <p id="recSpecialistText" class="highlight-text"></p>
+              <button id="bookFromPredictionBtn" class="btn-primary btn-sm" type="button">Book Recommended Specialist →</button>
+            </div>
+
+            <div class="precautions-box">
+              <h4>Safe Precautions</h4>
+              <ul id="precautionsList"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CHATBOT -->
+    <section id="tab-chatbot" class="tab-panel">
+      <div class="card chat-card">
+        <div class="card-header">
+          <div>
+            <h2>MedAssist AI Triage Chatbot</h2>
+            <p class="muted small">Describe your symptoms in plain English. I will ask follow-ups, check red flags, and match you to a doctor.</p>
+          </div>
+          <button id="resetChatBtn" class="btn-secondary btn-sm" type="button">New Chat</button>
+        </div>
+
+        <div id="chatMessages" class="chat-messages"></div>
+
+        <div id="chatQuickReplies" class="quick-replies"></div>
+
+        <form id="chatForm" class="chat-input-row">
+          <input type="text" id="chatInput" placeholder="Type your symptoms (e.g. 'I have a throbbing headache and nausea')..." autocomplete="off" />
+          <button class="btn-primary" type="submit">Send</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 3: DOCTORS & BOOKING -->
+    <section id="tab-doctors" class="tab-panel">
+      <div class="grid-doctors">
+        <div class="card">
+          <div class="card-header">
+            <h2>Available Specialists</h2>
+          </div>
+          <div id="specialtyFilters" class="filter-pills"></div>
+          <div id="doctorsList" class="doctors-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>Book Appointment</h2>
+          <p class="muted small">Select a doctor on the left, then complete patient details to generate your appointment ticket.</p>
+
+          <form id="bookingForm" class="booking-form">
+            <label>Selected Doctor
+              <select id="bookDoctorId" required></select>
+            </label>
+
+            <div class="form-row">
+              <label>Patient Name
+                <input type="text" id="bookName" placeholder="e.g. Vaishnavi P." required />
+              </label>
+              <label>Age
+                <input type="number" id="bookAge" min="1" max="120" value="21" required />
+              </label>
+            </div>
+
+            <div class="form-row">
+              <label>Phone Number
+                <input type="tel" id="bookPhone" placeholder="e.g. 9876543210" required />
+              </label>
+              <label>Appointment Date
+                <input type="date" id="bookDate" required />
+              </label>
+            </div>
+
+            <label>Preferred Time Slot
+              <select id="bookSlot" required></select>
+            </label>
+
+            <label>Symptoms / Pre-Visit Summary
+              <textarea id="bookSymptoms" rows="2" placeholder="Optional: auto-filled from Symptom Checker or Chatbot"></textarea>
+            </label>
+
+            <input type="hidden" id="bookCondition" value="" />
+            <input type="hidden" id="bookUrgency" value="Low" />
+
+            <button class="btn-primary" type="submit">Confirm &amp; Generate Ticket</button>
+          </form>
+
+          <div id="bookingSuccessCard" class="ticket-banner hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: MY APPOINTMENTS -->
+    <section id="tab-appointments" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Booked Appointments &amp; Pre-Visit Reports</h2>
+            <p class="muted small">Stored in SQLite (<code>medassist.db</code>). Click <strong>Print Report</strong> on any ticket for a clean PDF/print summary.</p>
+          </div>
+        </div>
+        <div id="appointmentsList" class="appointments-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- PRINTABLE PRE-VISIT SUMMARY REPORT -->
+  <section id="printReportArea" class="print-only"></section>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
