@@ -7,175 +7,371 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
 <body>
-  <header class="topbar no-print">
-    <div class="container topbar-inner">
-      <div class="brand">
-        <span class="brand-icon">+</span>
-        <div>
-          <div class="brand-name">MedAssist</div>
-          <div class="brand-sub">AI Symptom Triage &amp; Appointment Portal</div>
+  <!-- SPLIT-SCREEN LOGIN / SIGNUP PAGE (Image 2 Style) -->
+  <div id="authModal" class="auth-screen hidden no-print">
+    <div class="auth-shell">
+      <div class="auth-left">
+        <div class="auth-left-badge">
+          <img src="{{ url_for('static', filename='medical-logo.png') }}" alt="MedAssist Emblem" class="auth-badge-logo" />
+          <span>MedAssist Mumbai</span>
+        </div>
+        <h1 class="auth-hero-title">We at MedAssist are always focused on your health &amp; timely care.</h1>
+        <p class="auth-hero-sub">AI-powered symptom triage, instant specialist matching across Mumbai neighborhoods, and seamless appointment booking.</p>
+
+        <div class="pedestal-wrap" aria-hidden="true">
+          <div class="pedestal-disc"></div>
+          <img src="{{ url_for('static', filename='medical-logo.png') }}" alt="" class="pedestal-emblem" />
         </div>
       </div>
-      <nav class="nav-tabs" aria-label="Primary navigation">
-        <button class="nav-btn active" data-tab="checker">Symptom Checker</button>
-        <button class="nav-btn" data-tab="chatbot">MedAssist Chatbot</button>
-        <button class="nav-btn" data-tab="doctors">Doctors &amp; Booking</button>
-        <button class="nav-btn" data-tab="appointments">
-          My Appointments <span id="apptCountBadge" class="badge-count">0</span>
-        </button>
-      </nav>
-    </div>
-  </header>
 
-  <main class="container main-content no-print">
-    <div class="disclaimer-banner">
-      <strong>Medical Disclaimer:</strong> MedAssist is an educational AI triage tool for preliminary guidance and appointment routing—always consult a qualified doctor for medical diagnosis.
-    </div>
-
-    <!-- TAB 1: SYMPTOM CHECKER -->
-    <section id="tab-checker" class="tab-panel active">
-      <div class="grid-two">
-        <div class="card">
-          <div class="card-header">
-            <h2>1. Select Your Symptoms</h2>
-            <span id="selectedCount" class="pill-muted">0 selected</span>
-          </div>
-          <p class="muted">Search or click the symptoms you are currently experiencing, then run our Random Forest ML analyzer.</p>
-
-          <div class="search-row">
-            <input type="text" id="symptomSearch" placeholder="Search symptoms (e.g. fever, headache, rash)..." />
-            <button id="clearSymptomsBtn" class="btn-secondary" type="button">Clear</button>
-          </div>
-
-          <div id="symptomGrid" class="symptom-grid"></div>
-
-          <div class="action-row">
-            <button id="analyzeBtn" class="btn-primary" type="button">Analyze Symptoms with ML</button>
-          </div>
+      <div class="auth-right">
+        <div class="auth-right-top">
+          <span class="lang-pill">Mumbai • EN</span>
         </div>
 
-        <div class="card">
-          <div class="card-header">
-            <h2>2. Assessment &amp; Output</h2>
-            <span id="urgencyBadge" class="urgency-pill hidden">Low Urgency</span>
+        <h2 id="authHeading" class="auth-heading">Sign In</h2>
+
+        <form id="loginForm" class="auth-form">
+          <div class="line-field">
+            <label for="loginIdentifier">Patient ID or Email:</label>
+            <input type="text" id="loginIdentifier" placeholder="PAT-1001 or demo@medassist.in" required />
           </div>
 
-          <div id="predictionEmpty" class="empty-state">
-            <div class="empty-icon">🩺</div>
-            <p>Select one or more symptoms on the left and click <strong>Analyze Symptoms with ML</strong> to view predicted conditions, confidence scores, and recommended specialists.</p>
-          </div>
-
-          <div id="predictionResult" class="hidden">
-            <h3>Top Possible Conditions</h3>
-            <div id="conditionsList" class="conditions-list"></div>
-
-            <div class="info-box">
-              <h4>Recommended Specialist</h4>
-              <p id="recSpecialistText" class="highlight-text"></p>
-              <button id="bookFromPredictionBtn" class="btn-primary btn-sm" type="button">Book Recommended Specialist →</button>
-            </div>
-
-            <div class="precautions-box">
-              <h4>Safe Precautions</h4>
-              <ul id="precautionsList"></ul>
+          <div class="line-field">
+            <label for="loginPassword">Password:</label>
+            <div class="pw-wrap">
+              <input type="password" id="loginPassword" placeholder="Enter your password" required />
+              <button type="button" class="pw-toggle" data-target="loginPassword" aria-label="Toggle password">👁</button>
             </div>
           </div>
-        </div>
-      </div>
-    </section>
 
-    <!-- TAB 2: CHATBOT -->
-    <section id="tab-chatbot" class="tab-panel">
-      <div class="card chat-card">
-        <div class="card-header">
-          <div>
-            <h2>MedAssist AI Triage Chatbot</h2>
-            <p class="muted small">Describe your symptoms in plain English. I will ask follow-ups, check red flags, and match you to a doctor.</p>
+          <div id="loginError" class="form-error hidden"></div>
+
+          <button class="btn-auth-primary" type="submit">Sign In</button>
+          <button id="demoLoginBtn" class="btn-auth-demo" type="button">Quick Demo Login (PAT-1001)</button>
+
+          <p class="auth-switch-text">
+            New to MedAssist?
+            <button id="showRegisterTabBtn" class="link-btn" type="button">Create Account</button>
+          </p>
+        </form>
+
+        <form id="registerForm" class="auth-form hidden">
+          <div class="line-field">
+            <label for="regName">Full Name:</label>
+            <input type="text" id="regName" placeholder="e.g. Vaishnavi P." required />
           </div>
-          <button id="resetChatBtn" class="btn-secondary btn-sm" type="button">New Chat</button>
-        </div>
 
-        <div id="chatMessages" class="chat-messages"></div>
+          <div class="form-row">
+            <div class="line-field">
+              <label for="regAge">Age:</label>
+              <input type="number" id="regAge" min="1" max="120" value="21" required />
+            </div>
+            <div class="line-field">
+              <label for="regPhone">Phone:</label>
+              <input type="tel" id="regPhone" placeholder="9876543210" required />
+            </div>
+          </div>
 
-        <div id="chatQuickReplies" class="quick-replies"></div>
+          <div class="line-field">
+            <label for="regEmail">Email:</label>
+            <input type="email" id="regEmail" placeholder="you@example.com" required />
+          </div>
 
-        <form id="chatForm" class="chat-input-row">
-          <input type="text" id="chatInput" placeholder="Type your symptoms (e.g. 'I have a throbbing headache and nausea')..." autocomplete="off" />
-          <button class="btn-primary" type="submit">Send</button>
+          <div class="line-field">
+            <label for="regPassword">Password:</label>
+            <div class="pw-wrap">
+              <input type="password" id="regPassword" minlength="6" placeholder="Minimum 6 characters" required />
+              <button type="button" class="pw-toggle" data-target="regPassword" aria-label="Toggle password">👁</button>
+            </div>
+          </div>
+
+          <div id="registerError" class="form-error hidden"></div>
+
+          <button class="btn-auth-primary" type="submit">Create Account</button>
+
+          <p class="auth-switch-text">
+            Already have an Account?
+            <button id="showLoginTabBtn" class="link-btn" type="button">Log in</button>
+          </p>
         </form>
       </div>
-    </section>
+    </div>
+  </div>
 
-    <!-- TAB 3: DOCTORS & BOOKING -->
-    <section id="tab-doctors" class="tab-panel">
-      <div class="grid-doctors">
-        <div class="card">
-          <div class="card-header">
-            <h2>Available Specialists</h2>
-          </div>
-          <div id="specialtyFilters" class="filter-pills"></div>
-          <div id="doctorsList" class="doctors-list"></div>
+  <!-- BLINKIT/ZEPTO-STYLE MUMBAI LOCATION MODAL -->
+  <div id="locationModal" class="modal-backdrop hidden no-print">
+    <div class="modal-card location-card">
+      <div class="card-header">
+        <div>
+          <h2 class="title-with-icon">
+            <svg class="icon-svg icon-pin-lg" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>
+            </svg>
+            Select Your Mumbai Location
+          </h2>
+          <p class="muted small">Choose your Mumbai area first to discover nearby clinics and specialists.</p>
         </div>
+        <button id="closeLocationModalBtn" class="btn-secondary btn-sm hidden" type="button">✕</button>
+      </div>
+      <div id="locationGrid" class="location-grid"></div>
+    </div>
+  </div>
 
-        <div class="card">
-          <h2>Book Appointment</h2>
-          <p class="muted small">Select a doctor on the left, then complete patient details to generate your appointment ticket.</p>
+  <!-- MAIN PORTAL SHELL (Image 1 Sidebar + Workspace Style) -->
+  <div id="appShell" class="app-shell no-print">
+    <!-- Left Accent Icon Rail -->
+    <aside class="icon-rail" aria-label="Quick icons">
+      <div class="rail-logo">
+        <img src="{{ url_for('static', filename='medical-logo.png') }}" alt="MedAssist" class="rail-logo-img" />
+      </div>
+      <button class="rail-btn active" data-tab="checker" title="Symptom Checker">✚</button>
+      <button class="rail-btn" data-tab="chatbot" title="MedAssist Chatbot">💬</button>
+      <button class="rail-btn" data-tab="doctors" title="Doctors &amp; Booking">🩺</button>
+      <button class="rail-btn" data-tab="appointments" title="My Appointments">📋</button>
+    </aside>
 
-          <form id="bookingForm" class="booking-form">
-            <label>Selected Doctor
-              <select id="bookDoctorId" required></select>
-            </label>
-
-            <div class="form-row">
-              <label>Patient Name
-                <input type="text" id="bookName" placeholder="e.g. Vaishnavi P." required />
-              </label>
-              <label>Age
-                <input type="number" id="bookAge" min="1" max="120" value="21" required />
-              </label>
-            </div>
-
-            <div class="form-row">
-              <label>Phone Number
-                <input type="tel" id="bookPhone" placeholder="e.g. 9876543210" required />
-              </label>
-              <label>Appointment Date
-                <input type="date" id="bookDate" required />
-              </label>
-            </div>
-
-            <label>Preferred Time Slot
-              <select id="bookSlot" required></select>
-            </label>
-
-            <label>Symptoms / Pre-Visit Summary
-              <textarea id="bookSymptoms" rows="2" placeholder="Optional: auto-filled from Symptom Checker or Chatbot"></textarea>
-            </label>
-
-            <input type="hidden" id="bookCondition" value="" />
-            <input type="hidden" id="bookUrgency" value="Low" />
-
-            <button class="btn-primary" type="submit">Confirm &amp; Generate Ticket</button>
-          </form>
-
-          <div id="bookingSuccessCard" class="ticket-banner hidden"></div>
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-pill">
+          <img src="{{ url_for('static', filename='medical-logo.png') }}" alt="MedAssist" class="sidebar-emblem" />
+          <span>Health Care</span>
         </div>
       </div>
-    </section>
 
-    <!-- TAB 4: MY APPOINTMENTS -->
-    <section id="tab-appointments" class="tab-panel">
-      <div class="card">
-        <div class="card-header">
-          <div>
-            <h2>Booked Appointments &amp; Pre-Visit Reports</h2>
-            <p class="muted small">Stored in SQLite (<code>medassist.db</code>). Click <strong>Print Report</strong> on any ticket for a clean PDF/print summary.</p>
+      <nav class="side-nav" aria-label="Primary navigation">
+        <button class="nav-btn active" data-tab="checker">
+          <span class="nav-icon">✚</span>
+          <span>Symptom Checker</span>
+        </button>
+        <button class="nav-btn" data-tab="chatbot">
+          <span class="nav-icon">💬</span>
+          <span>MedAssist Chatbot</span>
+        </button>
+        <button class="nav-btn" data-tab="doctors">
+          <span class="nav-icon">★</span>
+          <span>Doctors</span>
+        </button>
+        <button class="nav-btn" data-tab="appointments">
+          <span class="nav-icon">◫</span>
+          <span>My Appointments</span>
+          <span id="apptCountBadge" class="badge-count">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-promo">
+        <img src="{{ url_for('static', filename='medical-logo.png') }}" alt="Clinic" class="promo-emblem" />
+        <div class="promo-title">MedAssist Mumbai</div>
+        <div class="promo-sub">24/7 Smart Triage &amp; Care</div>
+        <button id="sidebarBookShortcut" class="promo-btn" type="button">FIND NEARBY DOCTORS</button>
+      </div>
+
+      <div class="sidebar-footer">
+        <button id="sidebarLocShortcut" class="side-footer-link" type="button">
+          <svg class="icon-svg icon-pin-sm" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>
+          </svg>
+          Change Area
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Right Content Area -->
+    <div class="workspace">
+      <header class="workspace-header">
+        <div>
+          <h1 id="pageTitle" class="workspace-title">Symptom Checker</h1>
+          <p class="workspace-sub">Educational AI triage &amp; Mumbai specialist routing — always consult a doctor for diagnosis.</p>
+        </div>
+
+        <div class="header-actions">
+          <button id="openLocationBtn" class="location-pill" type="button" title="Change Mumbai location">
+            <span class="loc-pin">
+              <svg class="icon-svg icon-pin" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>
+              </svg>
+            </span>
+            <span class="loc-text">
+              <span class="loc-label">Serving in</span>
+              <strong id="headerAreaText">Select Mumbai Area ▾</strong>
+            </span>
+          </button>
+
+          <div id="userChip" class="user-chip hidden">
+            <span class="user-avatar-icon" aria-hidden="true">
+              <svg class="icon-svg icon-user" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1.9"/>
+                <circle cx="12" cy="9.1" r="3.4" fill="currentColor"/>
+                <path fill="currentColor" d="M6.1 19.2c1.2-2.7 3.4-4.1 5.9-4.1s4.7 1.4 5.9 4.1a9.8 9.8 0 0 1-11.8 0z"/>
+              </svg>
+            </span>
+            <span id="userChipText" class="user-name"></span>
+            <button id="logoutBtn" class="btn-secondary btn-xs" type="button">Logout</button>
           </div>
         </div>
-        <div id="appointmentsList" class="appointments-list"></div>
-      </div>
-    </section>
-  </main>
+      </header>
+
+      <main class="workspace-body">
+        <!-- TAB 1: SYMPTOM CHECKER -->
+        <section id="tab-checker" class="tab-panel active">
+          <div class="grid-two">
+            <div class="card">
+              <div class="card-header">
+                <h2>1. Select Your Symptoms</h2>
+                <span id="selectedCount" class="pill-muted">0 selected</span>
+              </div>
+              <p class="muted">Search or click the symptoms you are experiencing, then run our Random Forest ML analyzer.</p>
+
+              <div class="search-row">
+                <input type="text" id="symptomSearch" placeholder="Search symptoms (e.g. fever, headache, rash)..." />
+                <button id="clearSymptomsBtn" class="btn-secondary" type="button">Clear</button>
+              </div>
+
+              <div id="symptomGrid" class="symptom-grid"></div>
+
+              <div class="action-row">
+                <button id="analyzeBtn" class="btn-primary" type="button">Analyze Symptoms with ML</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2>2. Assessment &amp; Output</h2>
+                <span id="urgencyBadge" class="urgency-pill hidden">Low Urgency</span>
+              </div>
+
+              <div id="predictionEmpty" class="empty-state">
+                <img src="{{ url_for('static', filename='medical-logo.png') }}" alt="MedAssist Medical Emblem" class="empty-logo" />
+                <p>Select one or more symptoms on the left and click <strong>Analyze Symptoms with ML</strong> to view predicted conditions, confidence scores, and recommended nearby specialists.</p>
+              </div>
+
+              <div id="predictionResult" class="hidden">
+                <h3>Top Possible Conditions</h3>
+                <div id="conditionsList" class="conditions-list"></div>
+
+                <div class="info-box">
+                  <h4>Recommended Specialist</h4>
+                  <p id="recSpecialistText" class="highlight-text"></p>
+                  <p id="recAreaNote" class="muted small" style="margin-bottom: 8px;"></p>
+                  <button id="bookFromPredictionBtn" class="btn-primary btn-sm" type="button">Book Nearby Specialist →</button>
+                </div>
+
+                <div class="precautions-box">
+                  <h4>Safe Precautions</h4>
+                  <ul id="precautionsList"></ul>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: CHATBOT -->
+        <section id="tab-chatbot" class="tab-panel">
+          <div class="card chat-card">
+            <div class="card-header">
+              <div>
+                <h2>MedAssist AI Triage Chatbot</h2>
+                <p class="muted small">Describe your symptoms in plain English. I will ask follow-ups, check red flags, and match you to a nearby Mumbai doctor.</p>
+              </div>
+              <button id="resetChatBtn" class="btn-secondary btn-sm" type="button">New Chat</button>
+            </div>
+
+            <div id="chatMessages" class="chat-messages"></div>
+            <div id="chatQuickReplies" class="quick-replies"></div>
+
+            <form id="chatForm" class="chat-input-row">
+              <input type="text" id="chatInput" placeholder="Type your symptoms (e.g. 'I have a throbbing headache and nausea')..." autocomplete="off" />
+              <button class="btn-primary" type="submit">Send</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- TAB 3: DOCTORS & BOOKING (Image 1 + Image 3 Showcase Style) -->
+        <section id="tab-doctors" class="tab-panel">
+          <div class="doctors-stage">
+            <div class="stage-bg-circle" aria-hidden="true"></div>
+
+            <div class="doctors-toolbar">
+              <div>
+                <h2 class="stage-heading">Choose Your Specialist</h2>
+                <p id="doctorsAreaSubtitle" class="muted small" style="margin-bottom: 0;">Showing doctors in Mumbai</p>
+              </div>
+              <div class="toolbar-controls">
+                <input type="text" id="doctorSearch" class="doctor-search-input" placeholder="Search doctor or clinic..." />
+                <label class="nearby-toggle">
+                  <input type="checkbox" id="includeNearbyToggle" />
+                  <span>Include all Mumbai</span>
+                </label>
+              </div>
+            </div>
+
+            <div id="specialtyFilters" class="filter-pills"></div>
+
+            <!-- Interactive Showcase Carousel (Image 3 style: inactive light cards + popped green active card) -->
+            <div class="carousel-wrapper">
+              <button id="carouselPrevBtn" class="carousel-arrow" type="button" aria-label="Previous doctor">‹</button>
+              <div id="doctorsShowcase" class="doctors-showcase"></div>
+              <button id="carouselNextBtn" class="carousel-arrow" type="button" aria-label="Next doctor">›</button>
+            </div>
+
+            <!-- Compact Pre-Visit Summary & Ticket Confirmation Strip -->
+            <div class="card booking-drawer">
+              <form id="bookingForm" class="booking-inline-form">
+                <input type="hidden" id="bookDoctorId" />
+                <input type="hidden" id="bookCondition" value="" />
+                <input type="hidden" id="bookUrgency" value="Low" />
+
+                <div class="booking-drawer-head">
+                  <div>
+                    <h3 style="margin: 0;">Confirm Patient Details &amp; Symptoms</h3>
+                    <p id="selectedDoctorSummary" class="muted small" style="margin: 2px 0 0;">Select a doctor card above to book</p>
+                  </div>
+                  <button class="btn-primary" type="submit">Confirm &amp; Generate Ticket</button>
+                </div>
+
+                <div class="booking-grid-fields">
+                  <label>Patient Name
+                    <input type="text" id="bookName" placeholder="e.g. Vaishnavi P." required />
+                  </label>
+                  <label>Age
+                    <input type="number" id="bookAge" min="1" max="120" value="21" required />
+                  </label>
+                  <label>Phone Number
+                    <input type="tel" id="bookPhone" placeholder="e.g. 9876543210" required />
+                  </label>
+                  <label>Appointment Date
+                    <input type="date" id="bookDate" required />
+                  </label>
+                  <label>Preferred Slot
+                    <select id="bookSlot" required></select>
+                  </label>
+                  <label>Symptoms / Notes
+                    <input type="text" id="bookSymptoms" placeholder="Auto-filled from Checker or Chatbot" />
+                  </label>
+                </div>
+              </form>
+
+              <div id="bookingSuccessCard" class="ticket-banner hidden"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: MY APPOINTMENTS -->
+        <section id="tab-appointments" class="tab-panel">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>My Booked Appointments &amp; Pre-Visit Reports</h2>
+                <p class="muted small">Saved for your Patient ID in SQLite (<code>medassist.db</code>). Click <strong>Print Report</strong> on any ticket for a PDF summary.</p>
+              </div>
+            </div>
+            <div id="appointmentsList" class="appointments-list"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
 
   <!-- PRINTABLE PRE-VISIT SUMMARY REPORT -->
   <section id="printReportArea" class="print-only"></section>

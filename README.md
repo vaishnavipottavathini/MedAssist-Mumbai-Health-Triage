@@ -1,6 +1,8 @@
 # MedAssist — Smart Healthcare Symptom Checker & Appointment Portal
 
-An interactive full-stack healthcare triage web application combining a **Machine Learning Symptom Classifier**, an **AI Triage Chatbot**, **Doctor Specialty Routing**, and **SQLite Appointment Booking** with printable pre-visit medical summary tickets.
+**Live Website:** https://vaishnavi6.pythonanywhere.com
+
+An interactive full-stack healthcare triage web application combining **Patient Authentication**, a **Mumbai Area Selector** (Worli, Lower Parel, Dadar, Bandra, Andheri, Powai, Colaba), a **Machine Learning Symptom Classifier**, an **AI Triage Chatbot**, and **SQLite Appointment Booking** with printable pre-visit medical summary tickets.
 
 ---
 
@@ -17,9 +19,10 @@ An interactive full-stack healthcare triage web application combining a **Machin
    - Asks targeted follow-up questions with quick-reply chips and links directly to matching specialists.
    - Runs **100% offline** with zero external API keys required for reliable live demos.
 
-3. **Doctor Directory & Appointment Booking (SQLite)**
-   - **9 specialists** seeded across **8 medical specialties** (`General Physician`, `Neurologist`, `Gastroenterologist`, `ENT Specialist`, `Dermatologist`, `Pulmonologist`, `Urologist`, `Ophthalmologist`).
-   - Saves bookings in `medassist.db`, generates unique ticket codes (e.g., `MED-2026-1001`), and supports cancellation.
+3. **Patient Login & Mumbai Location-Based Doctor Showcase (SQLite)**
+   - Secure Patient Registration & Login (`Patient ID` like `PAT-1001` or email + hashed password; includes 1-click Demo Account `PAT-1001` / `medassist123`).
+   - Blinkit/Zepto-style **Mumbai Location Selector** (`Worli`, `Lower Parel`, `Dadar`, `Bandra`, `Andheri`, `Powai`, `Colaba`) filtering **22 specialists across 8 departments** by neighborhood.
+   - Interactive **Doctor Showcase Carousel** with elevated active specialist card, slot booking, unique ticket codes (`MED-2026-1001`), and cancellation.
 
 4. **Printable Pre-Visit Summary Report**
    - Generates a clean, print-ready / Save-as-PDF ticket containing patient details, doctor schedule, predicted assessment, urgency, and reported symptoms.

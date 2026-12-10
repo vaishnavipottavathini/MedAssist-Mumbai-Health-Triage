@@ -105,6 +105,7 @@ def build_chat_response(
     context_symptoms: list[str],
     predict_fn,
     doctors: list[dict],
+    area: str = "",
 ) -> dict:
     """Generate a structured response for the MedAssist chatbot."""
     text = message.strip()
@@ -158,28 +159,41 @@ def build_chat_response(
             ],
         }
 
-    # 4. Doctor directory / booking inquiry
-    if "doctor" in lower or "specialist" in lower or "book" in lower:
-        matched_docs = [
-            d for d in doctors if d["specialty"].lower() in lower
-        ]
-        if matched_docs:
+    # 4. Doctor directory / booking inquiry (or "Show <Specialty>")
+    all_specs = {d["specialty"] for d in doctors}
+    matched_spec = next((s for s in all_specs if s.lower() in lower), None)
+    if matched_spec or "doctor" in lower or "specialist" in lower or "book" in lower:
+        spec_docs = [d for d in doctors if d["specialty"] == matched_spec] if matched_spec else doctors
+        area_label = area.strip() if area and area.lower() != "all" else ""
+        if area_label:
+            local_docs = [d for d in spec_docs if d["area"].lower() == area_label.lower()]
+            if local_docs:
+                heading = f"Here are available **{matched_spec or 'Mumbai'}** doctors in **{area_label}**:"
+                shown_docs = local_docs
+            else:
+                heading = f"No {matched_spec or 'matching'} doctor directly in **{area_label}**—showing nearest Mumbai specialists:"
+                shown_docs = spec_docs[:4]
+        else:
+            heading = f"Here are our available **{matched_spec or 'Mumbai'}** doctors:"
+            shown_docs = spec_docs[:5]
+
+        if matched_spec or area_label:
             doc_lines = "\n".join(
-                f"• **{d['name']}** ({d['specialty']}, {d['experience']}) — ₹{d['fee']} | {d['location']}"
-                for d in matched_docs
+                f"• **{d['name']}** ({d['specialty']}, {d['area']}) — ₹{d['fee']} | {d['location']}"
+                for d in shown_docs
             )
-            spec = matched_docs[0]["specialty"]
             return {
-                "reply": f"Here are our available **{spec}** doctors:\n\n{doc_lines}\n\nClick **Book Now** below to reserve a slot.",
+                "reply": f"{heading}\n\n{doc_lines}\n\nClick the button below to reserve a slot.",
                 "detected_symptoms": context_symptoms,
-                "recommended_specialty": spec,
+                "recommended_specialty": matched_spec or shown_docs[0]["specialty"],
                 "quick_replies": ["Start Over"],
             }
-        specialties = sorted({d["specialty"] for d in doctors})
+
+        specialties = sorted(all_specs)
         return {
             "reply": (
-                f"We have **{len(doctors)} doctors** across {len(specialties)} specialties "
-                f"({', '.join(specialties)}). Open the **Book Appointment** tab or tell me your symptoms so I can match you with the right specialist!"
+                f"We have **{len(doctors)} Mumbai doctors** across {len(specialties)} specialties "
+                f"({', '.join(specialties)}). Open **Doctors & Booking** or tell me your symptoms!"
             ),
             "detected_symptoms": context_symptoms,
             "quick_replies": ["Fever and cough", "Heartburn & bloating", "Red itchy eyes"],
@@ -229,7 +243,7 @@ def build_chat_response(
     return {
         "reply": (
             f"Based on your symptoms (**{sym_names}**):\n\n"
-            f"🩺 **Top Match:** {top['condition']} (**{top['confidence']}%** confidence)\n"
+            f"Top Match: {top['condition']} ({top['confidence']}% confidence)\n"
             f"⚡ **Urgency:** {prediction['urgency']} | **Recommended Specialist:** {prediction['recommended_specialty']}\n\n"
             f"**Safe Precautions:**\n{precautions}\n\n"
             "*Note: This is an educational triage assistant, not a medical diagnosis.*"
