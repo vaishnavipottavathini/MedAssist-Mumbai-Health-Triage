@@ -3,377 +3,542 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MedAssist — Smart Healthcare Symptom Checker &amp; Appointment Portal</title>
+  <title>MedAssist — Mumbai Health Triage &amp; Clinic Routing</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='medassist-mark.png') }}" />
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
 </head>
 <body>
-  <!-- SPLIT-SCREEN LOGIN / SIGNUP PAGE (Image 2 Style) -->
-  <div id="authModal" class="auth-screen hidden no-print">
-    <div class="auth-shell">
-      <div class="auth-left">
-        <div class="auth-left-badge">
-          <img src="{{ url_for('static', filename='medical-logo.png') }}" alt="MedAssist Emblem" class="auth-badge-logo" />
-          <span>MedAssist Mumbai</span>
+  <!-- SCREEN 1: FRICTIONLESS SPLIT-SCREEN LOGIN (OTP + Guest Triage + Email) -->
+  <div id="authScreen" class="auth-screen hidden no-print">
+    <aside class="auth-trust-panel">
+      <div class="auth-brand-row">
+        <div class="logo-square logo-white">
+          <img src="{{ url_for('static', filename='medassist-mark.png') }}" alt="MedAssist Logo" class="logo-img-lg" />
         </div>
-        <h1 class="auth-hero-title">We at MedAssist are always focused on your health &amp; timely care.</h1>
-        <p class="auth-hero-sub">AI-powered symptom triage, instant specialist matching across Mumbai neighborhoods, and seamless appointment booking.</p>
-
-        <div class="pedestal-wrap" aria-hidden="true">
-          <div class="pedestal-disc"></div>
-          <img src="{{ url_for('static', filename='medical-logo.png') }}" alt="" class="pedestal-emblem" />
-        </div>
-      </div>
-
-      <div class="auth-right">
-        <div class="auth-right-top">
-          <span class="lang-pill">Mumbai • EN</span>
-        </div>
-
-        <h2 id="authHeading" class="auth-heading">Sign In</h2>
-
-        <form id="loginForm" class="auth-form">
-          <div class="line-field">
-            <label for="loginIdentifier">Patient ID or Email:</label>
-            <input type="text" id="loginIdentifier" placeholder="PAT-1001 or demo@medassist.in" required />
-          </div>
-
-          <div class="line-field">
-            <label for="loginPassword">Password:</label>
-            <div class="pw-wrap">
-              <input type="password" id="loginPassword" placeholder="Enter your password" required />
-              <button type="button" class="pw-toggle" data-target="loginPassword" aria-label="Toggle password">👁</button>
-            </div>
-          </div>
-
-          <div id="loginError" class="form-error hidden"></div>
-
-          <button class="btn-auth-primary" type="submit">Sign In</button>
-          <button id="demoLoginBtn" class="btn-auth-demo" type="button">Quick Demo Login (PAT-1001)</button>
-
-          <p class="auth-switch-text">
-            New to MedAssist?
-            <button id="showRegisterTabBtn" class="link-btn" type="button">Create Account</button>
-          </p>
-        </form>
-
-        <form id="registerForm" class="auth-form hidden">
-          <div class="line-field">
-            <label for="regName">Full Name:</label>
-            <input type="text" id="regName" placeholder="e.g. Vaishnavi P." required />
-          </div>
-
-          <div class="form-row">
-            <div class="line-field">
-              <label for="regAge">Age:</label>
-              <input type="number" id="regAge" min="1" max="120" value="21" required />
-            </div>
-            <div class="line-field">
-              <label for="regPhone">Phone:</label>
-              <input type="tel" id="regPhone" placeholder="9876543210" required />
-            </div>
-          </div>
-
-          <div class="line-field">
-            <label for="regEmail">Email:</label>
-            <input type="email" id="regEmail" placeholder="you@example.com" required />
-          </div>
-
-          <div class="line-field">
-            <label for="regPassword">Password:</label>
-            <div class="pw-wrap">
-              <input type="password" id="regPassword" minlength="6" placeholder="Minimum 6 characters" required />
-              <button type="button" class="pw-toggle" data-target="regPassword" aria-label="Toggle password">👁</button>
-            </div>
-          </div>
-
-          <div id="registerError" class="form-error hidden"></div>
-
-          <button class="btn-auth-primary" type="submit">Create Account</button>
-
-          <p class="auth-switch-text">
-            Already have an Account?
-            <button id="showLoginTabBtn" class="link-btn" type="button">Log in</button>
-          </p>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- BLINKIT/ZEPTO-STYLE MUMBAI LOCATION MODAL -->
-  <div id="locationModal" class="modal-backdrop hidden no-print">
-    <div class="modal-card location-card">
-      <div class="card-header">
         <div>
-          <h2 class="title-with-icon">
-            <svg class="icon-svg icon-pin-lg" viewBox="0 0 24 24" aria-hidden="true">
-              <path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>
-            </svg>
-            Select Your Mumbai Location
-          </h2>
-          <p class="muted small">Choose your Mumbai area first to discover nearby clinics and specialists.</p>
+          <div class="brand-title-white">MedAssist</div>
+          <div class="brand-sub-white">Mumbai Health Triage</div>
         </div>
-        <button id="closeLocationModalBtn" class="btn-secondary btn-sm hidden" type="button">✕</button>
       </div>
-      <div id="locationGrid" class="location-grid"></div>
-    </div>
-  </div>
 
-  <!-- MAIN PORTAL SHELL (Image 1 Sidebar + Workspace Style) -->
-  <div id="appShell" class="app-shell no-print">
-    <!-- Left Accent Icon Rail -->
-    <aside class="icon-rail" aria-label="Quick icons">
-      <div class="rail-logo">
-        <img src="{{ url_for('static', filename='medical-logo.png') }}" alt="MedAssist" class="rail-logo-img" />
+      <div class="auth-trust-copy">
+        <h1>Instant health guidance across Mumbai</h1>
+        <p>Assess your symptoms, connect with local care, and prioritize your health in minutes.</p>
+
+        <div class="trust-list">
+          <div class="trust-item">
+            <div class="trust-icon">📋</div>
+            <div>
+              <strong>3-Minute Symptom Triage</strong>
+              <span>Quick guided symptom assessment</span>
+            </div>
+          </div>
+          <div class="trust-item">
+            <div class="trust-icon">🏥</div>
+            <div>
+              <strong>Verified Mumbai Clinics &amp; Hospitals</strong>
+              <span>Connected with 150+ healthcare facilities</span>
+            </div>
+          </div>
+          <div class="trust-item">
+            <div class="trust-icon">🔒</div>
+            <div>
+              <strong>100% Private &amp; Encrypted</strong>
+              <span>Confidential, doctor-reviewed health guidance</span>
+            </div>
+          </div>
+        </div>
       </div>
-      <button class="rail-btn active" data-tab="checker" title="Symptom Checker">✚</button>
-      <button class="rail-btn" data-tab="chatbot" title="MedAssist Chatbot">💬</button>
-      <button class="rail-btn" data-tab="doctors" title="Doctors &amp; Booking">🩺</button>
-      <button class="rail-btn" data-tab="appointments" title="My Appointments">📋</button>
+
+      <div class="auth-trust-foot">Doctor-reviewed medical triage platform • Trusted across Mumbai</div>
     </aside>
 
-    <!-- Left Navigation Sidebar -->
-    <aside class="sidebar">
-      <div class="sidebar-brand">
-        <div class="brand-pill">
-          <img src="{{ url_for('static', filename='medical-logo.png') }}" alt="MedAssist" class="sidebar-emblem" />
-          <span>Health Care</span>
+    <section class="auth-form-panel">
+      <div class="auth-top-strip">
+        <span class="muted small">New to MedAssist?</span>
+        <button id="switchToEmailSignupBtn" class="chip-outline" type="button">Sign up</button>
+        <span class="muted small">or</span>
+        <button class="emergency-link-pill call-108-trigger" type="button">Need emergency help? <strong>Call 108</strong></button>
+        <button class="lang-toggle-btn" type="button">EN | MR</button>
+      </div>
+
+      <div class="auth-card-center">
+        <div class="auth-card">
+          <h2 id="authCardTitle">Welcome to MedAssist</h2>
+          <p id="authCardSub" class="muted small">Enter your mobile number to log in or create an account</p>
+
+          <!-- PRIMARY MOBILE OTP VIEW -->
+          <div id="otpAuthBox">
+            <form id="otpSendForm" class="stack-form">
+              <label class="field-label">Mobile Number
+                <div class="phone-input-group">
+                  <span class="country-code">🇮🇳 +91 ▾</span>
+                  <input type="tel" id="otpPhoneInput" maxlength="10" placeholder="Enter 10-digit mobile number" required />
+                </div>
+              </label>
+              <button class="btn-teal-full" type="submit">Send OTP →</button>
+            </form>
+
+            <form id="otpVerifyForm" class="stack-form hidden" style="margin-top: 10px;">
+              <div id="demoOtpBanner" class="demo-otp-banner"></div>
+              <label class="field-label">Enter 4-Digit OTP
+                <input type="text" id="otpCodeInput" maxlength="4" placeholder="Enter 4-digit OTP" required />
+              </label>
+              <button class="btn-teal-full" type="submit">Verify &amp; Continue →</button>
+            </form>
+
+            <div class="keep-row">
+              <label class="check-inline">
+                <input type="checkbox" checked /> Keep me signed in
+              </label>
+              <span class="terms-note">By continuing, you agree to our <a href="#terms" onclick="return false;">Terms of Service</a></span>
+            </div>
+
+            <div class="or-divider"><span>or continue with</span></div>
+
+            <div class="alt-auth-stack">
+              <button id="demoUserQuickBtn" class="btn-outline-full" type="button">
+                <span>👤</span> Quick Demo Patient (PAT-1001)
+              </button>
+              <button id="openEmailAuthBtn" class="btn-outline-full" type="button">
+                <span>✉</span> Continue with Email &amp; Password
+              </button>
+            </div>
+          </div>
+
+          <!-- EMAIL / PASSWORD LOGIN & SIGNUP VIEW -->
+          <div id="emailAuthBox" class="hidden">
+            <form id="emailLoginForm" class="stack-form">
+              <label class="field-label">Patient ID or Email
+                <input type="text" id="emailLoginId" placeholder="PAT-1001 or demo@medassist.in" required />
+              </label>
+              <label class="field-label">Password
+                <input type="password" id="emailLoginPw" placeholder="Enter password" required />
+              </label>
+              <button class="btn-teal-full" type="submit">Sign In →</button>
+            </form>
+
+            <form id="emailRegisterForm" class="stack-form hidden">
+              <label class="field-label">Full Name
+                <input type="text" id="regName" placeholder="e.g. Vaishnavi P." required />
+              </label>
+              <div class="two-col-mini">
+                <label class="field-label">Age
+                  <input type="number" id="regAge" min="1" max="120" value="21" required />
+                </label>
+                <label class="field-label">Mobile (+91)
+                  <input type="tel" id="regPhone" maxlength="10" placeholder="9876543210" required />
+                </label>
+              </div>
+              <label class="field-label">Email
+                <input type="email" id="regEmail" placeholder="you@example.com" required />
+              </label>
+              <label class="field-label">Password
+                <input type="password" id="regPassword" minlength="6" placeholder="Minimum 6 characters" required />
+              </label>
+              <button class="btn-teal-full" type="submit">Create Account →</button>
+            </form>
+
+            <div class="email-switch-links">
+              <button id="toggleEmailSignupLink" class="link-teal" type="button">New patient? Create account</button>
+              <button id="backToOtpBtn" class="link-teal" type="button">← Back to Mobile OTP</button>
+            </div>
+          </div>
+
+          <div id="authErrorBox" class="form-error hidden"></div>
+
+          <button id="continueGuestBtn" class="guest-link-btn" type="button">
+            Continue as Guest for Quick Triage →
+          </button>
         </div>
       </div>
 
-      <nav class="side-nav" aria-label="Primary navigation">
-        <button class="nav-btn active" data-tab="checker">
-          <span class="nav-icon">✚</span>
-          <span>Symptom Checker</span>
-        </button>
-        <button class="nav-btn" data-tab="chatbot">
-          <span class="nav-icon">💬</span>
-          <span>MedAssist Chatbot</span>
-        </button>
-        <button class="nav-btn" data-tab="doctors">
-          <span class="nav-icon">★</span>
-          <span>Doctors</span>
-        </button>
-        <button class="nav-btn" data-tab="appointments">
-          <span class="nav-icon">◫</span>
-          <span>My Appointments</span>
-          <span id="apptCountBadge" class="badge-count">0</span>
-        </button>
-      </nav>
+      <div class="auth-form-foot">🛡 Secure login powered by OTP • 256-bit encryption</div>
+    </section>
+  </div>
 
-      <div class="sidebar-promo">
-        <img src="{{ url_for('static', filename='medical-logo.png') }}" alt="Clinic" class="promo-emblem" />
-        <div class="promo-title">MedAssist Mumbai</div>
-        <div class="promo-sub">24/7 Smart Triage &amp; Care</div>
-        <button id="sidebarBookShortcut" class="promo-btn" type="button">FIND NEARBY DOCTORS</button>
+  <!-- SCREEN 2: BLINKIT / ZEPTO-STYLE LOCATION PICKER MODAL -->
+  <div id="locationModal" class="modal-backdrop hidden no-print">
+    <div class="modal-card location-modal-card">
+      <button id="closeLocationModalBtn" class="modal-close-x hidden" type="button" aria-label="Close">✕</button>
+      <div class="loc-modal-head">
+        <img src="{{ url_for('static', filename='medical-logo.png') }}" alt="MedAssist Pin" class="loc-modal-emblem" />
+        <h2>Select Your Location for Nearby Care &amp; Emergency Routing</h2>
+        <p class="muted small">Enter your area to view nearest hospitals, available clinic triage, and accurate emergency response times.</p>
       </div>
 
-      <div class="sidebar-footer">
-        <button id="sidebarLocShortcut" class="side-footer-link" type="button">
+      <button id="detectGpsBtn" class="btn-gps-detect" type="button">
+        <span class="gps-title">◎ Detect My Current Location</span>
+        <span class="gps-sub">Uses GPS for fast ambulance and triage dispatch</span>
+      </button>
+      <div id="gpsStatusText" class="gps-status hidden"></div>
+
+      <div class="or-divider"><span>OR</span></div>
+
+      <div class="loc-search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="locationSearchInput" placeholder="Search area, pincode, or landmark in Mumbai (e.g., Bandra, Powai, 400053, Worli)..." autocomplete="off" />
+      </div>
+
+      <div class="popular-label">POPULAR &amp; SAVED AREAS</div>
+      <div id="locationChipsGrid" class="location-chips-grid"></div>
+
+      <div class="loc-privacy-foot">🛡 Your location is encrypted and only used to calculate emergency routing and nearest doctor availability.</div>
+    </div>
+  </div>
+
+  <!-- EMERGENCY 108 MODAL -->
+  <div id="emergencyModal" class="modal-backdrop hidden no-print">
+    <div class="modal-card emergency-modal-card">
+      <div class="card-header">
+        <h2 style="color: #b91c1c; margin: 0;">🚨 Mumbai Emergency Helplines</h2>
+        <button id="closeEmergencyBtn" class="modal-close-x" type="button" style="position: static;">✕</button>
+      </div>
+      <p class="muted small">If someone has chest pain, trouble breathing, unconsciousness, or severe bleeding, call immediately:</p>
+      <div class="helpline-list">
+        <div class="helpline-row"><div><strong>108</strong> — Maharashtra Emergency Ambulance</div><a href="tel:108" class="btn-red-sm">Call 108</a></div>
+        <div class="helpline-row"><div><strong>112</strong> — National Emergency Response</div><a href="tel:112" class="btn-red-sm">Call 112</a></div>
+        <div class="helpline-row"><div><strong>1916</strong> — BMC Mumbai Health Helpline</div><a href="tel:1916" class="btn-red-sm">Call 1916</a></div>
+        <div class="helpline-row"><div><strong>102</strong> — Maternal &amp; Patient Transport</div><a href="tel:102" class="btn-red-sm">Call 102</a></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOOKING CONFIRMATION MODAL -->
+  <div id="bookingModal" class="modal-backdrop hidden no-print">
+    <div class="modal-card booking-modal-card">
+      <div class="card-header">
+        <div>
+          <h2 id="bookModalTitle" style="margin: 0;">Book Clinic Appointment</h2>
+          <p id="bookModalSub" class="muted small" style="margin: 2px 0 0;"></p>
+        </div>
+        <button id="closeBookingModalBtn" class="modal-close-x" type="button" style="position: static;">✕</button>
+      </div>
+
+      <form id="bookingForm" class="stack-form" style="margin-top: 12px;">
+        <input type="hidden" id="bookDoctorId" />
+        <input type="hidden" id="bookCondition" />
+        <input type="hidden" id="bookUrgency" value="Low" />
+
+        <div class="two-col-mini">
+          <label class="field-label">Patient Name
+            <input type="text" id="bookName" required />
+          </label>
+          <label class="field-label">Age
+            <input type="number" id="bookAge" min="1" max="120" value="21" required />
+          </label>
+        </div>
+        <div class="two-col-mini">
+          <label class="field-label">Phone (+91)
+            <input type="tel" id="bookPhone" required />
+          </label>
+          <label class="field-label">Date
+            <input type="date" id="bookDate" required />
+          </label>
+        </div>
+        <label class="field-label">Available Time Slot
+          <select id="bookSlot" required></select>
+        </label>
+        <label class="field-label">Symptoms Summary
+          <textarea id="bookSymptoms" rows="2"></textarea>
+        </label>
+
+        <button class="btn-teal-full" type="submit">Confirm &amp; Generate Ticket</button>
+      </form>
+
+      <div id="bookingSuccessCard" class="ticket-banner hidden"></div>
+    </div>
+  </div>
+
+  <!-- MAIN NAVBAR (Screens 2, 3, 4 Consistent Header) -->
+  <header class="main-header no-print">
+    <div class="header-inner">
+      <div class="header-left">
+        <div class="brand-link" id="brandHomeBtn">
+          <img src="{{ url_for('static', filename='medassist-mark.png') }}" alt="MedAssist Logo" class="nav-brand-logo" />
+          <div>
+            <div class="brand-name-dark">MedAssist</div>
+            <div class="brand-sub-dark">Mumbai Health Triage</div>
+          </div>
+        </div>
+
+        <button id="openLocationBtn" class="header-location-pill" type="button">
           <svg class="icon-svg icon-pin-sm" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>
           </svg>
-          Change Area
+          <span id="headerAreaText">Andheri West, Mumbai</span>
+          <span class="caret">▾</span>
         </button>
       </div>
-    </aside>
 
-    <!-- Main Right Content Area -->
-    <div class="workspace">
-      <header class="workspace-header">
-        <div>
-          <h1 id="pageTitle" class="workspace-title">Symptom Checker</h1>
-          <p class="workspace-sub">Educational AI triage &amp; Mumbai specialist routing — always consult a doctor for diagnosis.</p>
+      <nav class="header-nav" aria-label="Main navigation">
+        <button class="nav-link active" data-tab="checker">Symptom Checker</button>
+        <button class="nav-link" data-tab="clinics">Find Clinics</button>
+        <button class="nav-link" data-tab="chatbot">Chatbot</button>
+        <button class="nav-link" data-tab="helplines">Helplines</button>
+        <button class="nav-link" data-tab="records">Records <span id="apptCountBadge" class="count-pill">0</span></button>
+      </nav>
+
+      <div class="header-right">
+        <button class="lang-toggle-btn" type="button">EN | MR</button>
+        <button class="btn-emergency-108 call-108-trigger" type="button">📞 Emergency: 108</button>
+
+        <button id="headerSignInBtn" class="btn-signin-header" type="button">Sign In</button>
+        <div id="userChip" class="user-chip hidden">
+          <svg class="icon-svg icon-user" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1.9"/>
+            <circle cx="12" cy="9.1" r="3.4" fill="currentColor"/>
+            <path fill="currentColor" d="M6.1 19.2c1.2-2.7 3.4-4.1 5.9-4.1s4.7 1.4 5.9 4.1a9.8 9.8 0 0 1-11.8 0z"/>
+          </svg>
+          <span id="userChipText"></span>
+          <button id="logoutBtn" class="logout-mini" type="button">Logout</button>
         </div>
-
-        <div class="header-actions">
-          <button id="openLocationBtn" class="location-pill" type="button" title="Change Mumbai location">
-            <span class="loc-pin">
-              <svg class="icon-svg icon-pin" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="currentColor" d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/>
-              </svg>
-            </span>
-            <span class="loc-text">
-              <span class="loc-label">Serving in</span>
-              <strong id="headerAreaText">Select Mumbai Area ▾</strong>
-            </span>
-          </button>
-
-          <div id="userChip" class="user-chip hidden">
-            <span class="user-avatar-icon" aria-hidden="true">
-              <svg class="icon-svg icon-user" viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="10.2" fill="none" stroke="currentColor" stroke-width="1.9"/>
-                <circle cx="12" cy="9.1" r="3.4" fill="currentColor"/>
-                <path fill="currentColor" d="M6.1 19.2c1.2-2.7 3.4-4.1 5.9-4.1s4.7 1.4 5.9 4.1a9.8 9.8 0 0 1-11.8 0z"/>
-              </svg>
-            </span>
-            <span id="userChipText" class="user-name"></span>
-            <button id="logoutBtn" class="btn-secondary btn-xs" type="button">Logout</button>
-          </div>
-        </div>
-      </header>
-
-      <main class="workspace-body">
-        <!-- TAB 1: SYMPTOM CHECKER -->
-        <section id="tab-checker" class="tab-panel active">
-          <div class="grid-two">
-            <div class="card">
-              <div class="card-header">
-                <h2>1. Select Your Symptoms</h2>
-                <span id="selectedCount" class="pill-muted">0 selected</span>
-              </div>
-              <p class="muted">Search or click the symptoms you are experiencing, then run our Random Forest ML analyzer.</p>
-
-              <div class="search-row">
-                <input type="text" id="symptomSearch" placeholder="Search symptoms (e.g. fever, headache, rash)..." />
-                <button id="clearSymptomsBtn" class="btn-secondary" type="button">Clear</button>
-              </div>
-
-              <div id="symptomGrid" class="symptom-grid"></div>
-
-              <div class="action-row">
-                <button id="analyzeBtn" class="btn-primary" type="button">Analyze Symptoms with ML</button>
-              </div>
-            </div>
-
-            <div class="card">
-              <div class="card-header">
-                <h2>2. Assessment &amp; Output</h2>
-                <span id="urgencyBadge" class="urgency-pill hidden">Low Urgency</span>
-              </div>
-
-              <div id="predictionEmpty" class="empty-state">
-                <img src="{{ url_for('static', filename='medical-logo.png') }}" alt="MedAssist Medical Emblem" class="empty-logo" />
-                <p>Select one or more symptoms on the left and click <strong>Analyze Symptoms with ML</strong> to view predicted conditions, confidence scores, and recommended nearby specialists.</p>
-              </div>
-
-              <div id="predictionResult" class="hidden">
-                <h3>Top Possible Conditions</h3>
-                <div id="conditionsList" class="conditions-list"></div>
-
-                <div class="info-box">
-                  <h4>Recommended Specialist</h4>
-                  <p id="recSpecialistText" class="highlight-text"></p>
-                  <p id="recAreaNote" class="muted small" style="margin-bottom: 8px;"></p>
-                  <button id="bookFromPredictionBtn" class="btn-primary btn-sm" type="button">Book Nearby Specialist →</button>
-                </div>
-
-                <div class="precautions-box">
-                  <h4>Safe Precautions</h4>
-                  <ul id="precautionsList"></ul>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- TAB 2: CHATBOT -->
-        <section id="tab-chatbot" class="tab-panel">
-          <div class="card chat-card">
-            <div class="card-header">
-              <div>
-                <h2>MedAssist AI Triage Chatbot</h2>
-                <p class="muted small">Describe your symptoms in plain English. I will ask follow-ups, check red flags, and match you to a nearby Mumbai doctor.</p>
-              </div>
-              <button id="resetChatBtn" class="btn-secondary btn-sm" type="button">New Chat</button>
-            </div>
-
-            <div id="chatMessages" class="chat-messages"></div>
-            <div id="chatQuickReplies" class="quick-replies"></div>
-
-            <form id="chatForm" class="chat-input-row">
-              <input type="text" id="chatInput" placeholder="Type your symptoms (e.g. 'I have a throbbing headache and nausea')..." autocomplete="off" />
-              <button class="btn-primary" type="submit">Send</button>
-            </form>
-          </div>
-        </section>
-
-        <!-- TAB 3: DOCTORS & BOOKING (Image 1 + Image 3 Showcase Style) -->
-        <section id="tab-doctors" class="tab-panel">
-          <div class="doctors-stage">
-            <div class="stage-bg-circle" aria-hidden="true"></div>
-
-            <div class="doctors-toolbar">
-              <div>
-                <h2 class="stage-heading">Choose Your Specialist</h2>
-                <p id="doctorsAreaSubtitle" class="muted small" style="margin-bottom: 0;">Showing doctors in Mumbai</p>
-              </div>
-              <div class="toolbar-controls">
-                <input type="text" id="doctorSearch" class="doctor-search-input" placeholder="Search doctor or clinic..." />
-                <label class="nearby-toggle">
-                  <input type="checkbox" id="includeNearbyToggle" />
-                  <span>Include all Mumbai</span>
-                </label>
-              </div>
-            </div>
-
-            <div id="specialtyFilters" class="filter-pills"></div>
-
-            <!-- Interactive Showcase Carousel (Image 3 style: inactive light cards + popped green active card) -->
-            <div class="carousel-wrapper">
-              <button id="carouselPrevBtn" class="carousel-arrow" type="button" aria-label="Previous doctor">‹</button>
-              <div id="doctorsShowcase" class="doctors-showcase"></div>
-              <button id="carouselNextBtn" class="carousel-arrow" type="button" aria-label="Next doctor">›</button>
-            </div>
-
-            <!-- Compact Pre-Visit Summary & Ticket Confirmation Strip -->
-            <div class="card booking-drawer">
-              <form id="bookingForm" class="booking-inline-form">
-                <input type="hidden" id="bookDoctorId" />
-                <input type="hidden" id="bookCondition" value="" />
-                <input type="hidden" id="bookUrgency" value="Low" />
-
-                <div class="booking-drawer-head">
-                  <div>
-                    <h3 style="margin: 0;">Confirm Patient Details &amp; Symptoms</h3>
-                    <p id="selectedDoctorSummary" class="muted small" style="margin: 2px 0 0;">Select a doctor card above to book</p>
-                  </div>
-                  <button class="btn-primary" type="submit">Confirm &amp; Generate Ticket</button>
-                </div>
-
-                <div class="booking-grid-fields">
-                  <label>Patient Name
-                    <input type="text" id="bookName" placeholder="e.g. Vaishnavi P." required />
-                  </label>
-                  <label>Age
-                    <input type="number" id="bookAge" min="1" max="120" value="21" required />
-                  </label>
-                  <label>Phone Number
-                    <input type="tel" id="bookPhone" placeholder="e.g. 9876543210" required />
-                  </label>
-                  <label>Appointment Date
-                    <input type="date" id="bookDate" required />
-                  </label>
-                  <label>Preferred Slot
-                    <select id="bookSlot" required></select>
-                  </label>
-                  <label>Symptoms / Notes
-                    <input type="text" id="bookSymptoms" placeholder="Auto-filled from Checker or Chatbot" />
-                  </label>
-                </div>
-              </form>
-
-              <div id="bookingSuccessCard" class="ticket-banner hidden"></div>
-            </div>
-          </div>
-        </section>
-
-        <!-- TAB 4: MY APPOINTMENTS -->
-        <section id="tab-appointments" class="tab-panel">
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h2>My Booked Appointments &amp; Pre-Visit Reports</h2>
-                <p class="muted small">Saved for your Patient ID in SQLite (<code>medassist.db</code>). Click <strong>Print Report</strong> on any ticket for a PDF summary.</p>
-              </div>
-            </div>
-            <div id="appointmentsList" class="appointments-list"></div>
-          </div>
-        </section>
-      </main>
+      </div>
     </div>
-  </div>
+  </header>
 
-  <!-- PRINTABLE PRE-VISIT SUMMARY REPORT -->
+  <main class="page-body no-print">
+    <!-- TAB 1: GUIDED SYMPTOM CHECKER (Screen 3) & TRIAGE RESULTS (Screen 4) -->
+    <section id="tab-checker" class="tab-panel active">
+      <!-- SCREEN 3: 5-STEP WIZARD -->
+      <div id="wizardView" class="wizard-wrapper">
+        <div class="wizard-card">
+          <div class="wizard-top">
+            <span class="wizard-kicker">SYMPTOM CHECKER • GUIDED TRIAGE</span>
+            <div class="wizard-progress-wrap">
+              <span id="wizardStepText" class="muted small">Step 1 of 5</span>
+              <div class="wizard-bar-track"><div id="wizardBarFill" class="wizard-bar-fill" style="width: 20%;"></div></div>
+              <span id="wizardPctText" class="wizard-pct">20%</span>
+            </div>
+          </div>
+
+          <!-- STEP 1: Primary Concern -->
+          <div class="wizard-step" data-step="1">
+            <h2 class="wizard-question">What main symptom brings you here today?</h2>
+            <p class="muted small">Choose a primary category below, or jump straight to selecting specific symptoms.</p>
+            <div id="concernGrid" class="option-cards-grid three-col"></div>
+          </div>
+
+          <!-- STEP 2: Specific Symptoms (Random Forest ML Inputs) -->
+          <div class="wizard-step hidden" data-step="2">
+            <h2 class="wizard-question">Select all symptoms you are experiencing</h2>
+            <p class="muted small">Select 2 or more symptoms for highest ML accuracy (<span id="selectedCount">0 selected</span>).</p>
+            <div class="search-inline">
+              <input type="text" id="symptomSearch" placeholder="Search 45 symptoms (e.g. fever, throbbing headache, rash, heartburn)..." />
+              <button id="clearSymptomsBtn" class="btn-outline-sm" type="button">Clear</button>
+            </div>
+            <div id="symptomGrid" class="symptom-chips-wrap"></div>
+          </div>
+
+          <!-- STEP 3: Exact Screen 3 Card — Severity & Duration -->
+          <div class="wizard-step hidden" data-step="3">
+            <h2 class="wizard-question">How severe are your symptoms and how long have they lasted?</h2>
+            <div class="wizard-sublabel">Select Symptom Severity</div>
+            <div id="severityOptions" class="option-cards-grid three-col">
+              <button type="button" class="select-card" data-val="Mild">
+                <div class="select-card-top"><strong>Mild</strong><span class="check-dot">✓</span></div>
+                <span>Slight discomfort, fully manageable</span>
+              </button>
+              <button type="button" class="select-card active" data-val="Moderate">
+                <div class="select-card-top"><strong>Moderate</strong><span class="check-dot">✓</span></div>
+                <span>Noticeable symptoms, feeling unwell</span>
+              </button>
+              <button type="button" class="select-card" data-val="High">
+                <div class="select-card-top"><strong>High / Severe</strong><span class="check-dot">✓</span></div>
+                <span>Strong pain, high fever, or worsening</span>
+              </button>
+            </div>
+
+            <div class="wizard-sublabel" style="margin-top: 18px;">Symptom Duration</div>
+            <div id="durationOptions" class="option-cards-grid three-col">
+              <button type="button" class="select-pill-card" data-val="Less than 24 hrs"><strong>Less than 24 hrs</strong></button>
+              <button type="button" class="select-pill-card active" data-val="1–3 days"><strong>1–3 days</strong></button>
+              <button type="button" class="select-pill-card" data-val="More than 3 days"><strong>More than 3 days</strong></button>
+            </div>
+
+            <div class="wizard-alert-strip">
+              ⓘ If you have difficulty breathing, chest pain, stiff neck, or confusion, please seek emergency care immediately.
+            </div>
+          </div>
+
+          <!-- STEP 4: Age Group & Red Flag Check -->
+          <div class="wizard-step hidden" data-step="4">
+            <h2 class="wizard-question">A quick check on patient profile &amp; warning signs</h2>
+            <div class="wizard-sublabel">Patient Age Group</div>
+            <div id="ageGroupOptions" class="option-cards-grid three-col">
+              <button type="button" class="select-pill-card" data-val="Child (<18)"><strong>Child / Teen (&lt;18)</strong></button>
+              <button type="button" class="select-pill-card active" data-val="Adult (18–59)"><strong>Adult (18–59)</strong></button>
+              <button type="button" class="select-pill-card" data-val="Senior (60+)"><strong>Senior (60+)</strong></button>
+            </div>
+
+            <div class="wizard-sublabel" style="margin-top: 18px;">Are you experiencing any emergency warning signs?</div>
+            <div id="redFlagOptions" class="option-cards-grid two-col">
+              <button type="button" class="select-pill-card active" data-val="None"><strong>No emergency warning signs</strong></button>
+              <button type="button" class="select-pill-card" data-val="Yes"><strong>Yes — severe chest pain, fainting, or trouble breathing</strong></button>
+            </div>
+          </div>
+
+          <!-- STEP 5: Review & Run ML Assessment -->
+          <div class="wizard-step hidden" data-step="5">
+            <h2 class="wizard-question">Ready to view your AI Triage &amp; Nearby Mumbai Clinics</h2>
+            <div id="wizardReviewBox" class="review-summary-box"></div>
+            <p class="muted small">Our Random Forest classifier (trained on 45 symptoms &amp; 12 conditions) will rank likely conditions and match verified clinics near <strong id="reviewAreaLabel">Mumbai</strong>.</p>
+          </div>
+
+          <div class="wizard-footer">
+            <button id="wizardBackBtn" class="btn-outline-sm" type="button">← Back</button>
+            <div class="wizard-foot-right">
+              <span class="muted small">Your responses are private &amp; secure</span>
+              <button id="wizardNextBtn" class="btn-teal" type="button">Next Question →</button>
+            </div>
+          </div>
+        </div>
+        <div class="wizard-bottom-note">Doctor-reviewed triage protocol • Response time ~3 mins • Secure &amp; confidential</div>
+      </div>
+
+      <!-- SCREEN 4: TRIAGE RESULTS & CARE GUIDE + NEARBY VERIFIED HOSPITALS -->
+      <div id="triageResultView" class="results-container hidden">
+        <div class="results-breadcrumb">
+          <span>Symptom Triage &gt; <strong>Triage Results &amp; Care Guide</strong></span>
+          <span id="resultTimestamp" class="muted small">Today • Completed</span>
+        </div>
+
+        <div class="result-hero-card">
+          <div class="result-hero-left">
+            <span id="resultUrgencyBanner" class="urgency-tag">MODERATE URGENCY • CONSULT WITHIN 24 HOURS</span>
+            <h1 id="resultHeadline" class="result-title"></h1>
+            <p id="resultDescription" class="result-desc"></p>
+            <div id="resultMetaChips" class="meta-chips-row"></div>
+          </div>
+          <div class="result-hero-actions">
+            <button id="downloadPdfBtn" class="btn-outline-sm" type="button">⬇ Download Triage Summary (PDF)</button>
+            <button id="retakeTriageBtn" class="btn-outline-sm" type="button">Retake Triage</button>
+          </div>
+        </div>
+
+        <div class="results-two-col">
+          <div class="clinics-col">
+            <h2 id="nearbyClinicsHeading" class="section-heading">Nearby Verified Hospitals &amp; Clinics</h2>
+            <div id="resultFilterChips" class="filter-pills-row">
+              <button class="filter-chip active" data-filter="all" type="button">Open Now</button>
+              <button class="filter-chip" data-filter="er" type="button">Emergency ER</button>
+              <button class="filter-chip" data-filter="gp" type="button">General Physician</button>
+              <button class="filter-chip" data-filter="spec" type="button">Matched Specialist</button>
+            </div>
+            <div id="resultClinicsList" class="clinics-stack"></div>
+          </div>
+
+          <aside class="results-sidebar">
+            <!-- Stylized Mumbai Neighborhood Map Card -->
+            <div class="map-card">
+              <div class="map-header-badge" id="mapAreaBadge">Andheri West, Mumbai</div>
+              <svg viewBox="0 0 320 180" class="mumbai-map-svg" aria-label="Nearby clinics map">
+                <rect width="320" height="180" fill="#e6eff6" />
+                <path d="M0,45 L320,65 M0,120 L320,105 M70,0 L95,180 M210,0 L185,180" stroke="#ffffff" stroke-width="6" />
+                <path d="M135,0 L145,180 M0,85 L320,90" stroke="#cbd5e1" stroke-width="2.5" stroke-dasharray="5,4" />
+                <rect x="20" y="18" width="42" height="22" rx="4" fill="#d1fae5" />
+                <rect x="230" y="122" width="58" height="32" rx="4" fill="#d1fae5" />
+                <!-- Clinic pins -->
+                <g transform="translate(82,52)"><circle r="6" fill="#0d6e68"/><text x="10" y="4" font-size="9" font-weight="700" fill="#1e293b">Clinic 1</text></g>
+                <g transform="translate(215,72)"><circle r="6" fill="#0d6e68"/><text x="10" y="4" font-size="9" font-weight="700" fill="#1e293b">Clinic 2</text></g>
+                <!-- User location pulse -->
+                <circle cx="152" cy="94" r="14" fill="rgba(37,99,235,0.22)" />
+                <circle cx="152" cy="94" r="6" fill="#2563eb" stroke="#ffffff" stroke-width="2" />
+                <text x="152" y="116" text-anchor="middle" font-size="9.5" font-weight="700" fill="#1e40af">You Are Here</text>
+              </svg>
+            </div>
+
+            <!-- Emergency Ambulance 108 Card -->
+            <div class="emergency-side-card">
+              <div class="emg-side-title">🚨 Emergency Ambulance 108</div>
+              <p>In case of severe pain, sudden weakness, or breathing difficulties, call emergency services immediately.</p>
+              <button class="btn-red-full call-108-trigger" type="button">Call 108 / Emergency ER</button>
+            </div>
+
+            <!-- What to do next -->
+            <div class="next-steps-card">
+              <h3>What to do next:</h3>
+              <ol id="resultPrecautionsList"></ol>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: FIND CLINICS -->
+    <section id="tab-clinics" class="tab-panel">
+      <div class="results-container">
+        <div class="clinics-page-head">
+          <div>
+            <h1 id="findClinicsTitle" class="section-heading" style="font-size: 22px;">Verified Hospitals &amp; Clinics</h1>
+            <p id="findClinicsSub" class="muted small">Showing clinics near your selected Mumbai neighborhood.</p>
+          </div>
+          <div class="clinics-tools">
+            <input type="text" id="clinicSearchInput" placeholder="Search doctor, hospital, or specialty..." />
+            <label class="check-inline">
+              <input type="checkbox" id="includeNearbyToggle" /> Show all Mumbai
+            </label>
+          </div>
+        </div>
+        <div id="clinicSpecFilters" class="filter-pills-row"></div>
+        <div id="allClinicsList" class="clinics-grid-cards"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MEDASSIST CHATBOT -->
+    <section id="tab-chatbot" class="tab-panel">
+      <div class="results-container" style="max-width: 880px;">
+        <div class="white-panel">
+          <div class="card-header">
+            <div>
+              <h2 style="margin: 0;">MedAssist AI Triage Chatbot</h2>
+              <p class="muted small" style="margin: 2px 0 0;">Describe your symptoms in plain English for instant guidance &amp; Mumbai doctor matching.</p>
+            </div>
+            <button id="resetChatBtn" class="btn-outline-sm" type="button">New Chat</button>
+          </div>
+          <div id="chatMessages" class="chat-messages"></div>
+          <div id="chatQuickReplies" class="quick-replies"></div>
+          <form id="chatForm" class="chat-input-row">
+            <input type="text" id="chatInput" placeholder="Type your symptoms (e.g., 'I have fever and body ache')..." autocomplete="off" />
+            <button class="btn-teal" type="submit">Send</button>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: EMERGENCY HELPLINES -->
+    <section id="tab-helplines" class="tab-panel">
+      <div class="results-container" style="max-width: 880px;">
+        <div class="white-panel">
+          <h2>Mumbai Emergency &amp; Ambulance Helplines</h2>
+          <p class="muted small">Save these verified 24/7 numbers for urgent medical dispatch across Mumbai.</p>
+          <div class="helpline-grid">
+            <div class="helpline-card red"><strong>108</strong><span>Maharashtra Emergency Ambulance (Free 24/7)</span><a href="tel:108" class="btn-red-sm">Call 108</a></div>
+            <div class="helpline-card red"><strong>112</strong><span>National Emergency Police / Medical / Fire</span><a href="tel:112" class="btn-red-sm">Call 112</a></div>
+            <div class="helpline-card"><strong>1916</strong><span>BMC Mumbai Municipal Health Helpline</span><a href="tel:1916" class="btn-outline-sm">Call 1916</a></div>
+            <div class="helpline-card"><strong>102</strong><span>Ambulance &amp; Maternal Emergency Service</span><a href="tel:102" class="btn-outline-sm">Call 102</a></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: MY HEALTH RECORDS (APPOINTMENTS) -->
+    <section id="tab-records" class="tab-panel">
+      <div class="results-container" style="max-width: 960px;">
+        <div class="white-panel">
+          <div class="card-header">
+            <div>
+              <h2 style="margin: 0;">My Health Records &amp; Booked Appointments</h2>
+              <p class="muted small" style="margin: 2px 0 0;">Stored securely in SQLite for your Patient ID. Print any pre-visit summary report as PDF.</p>
+            </div>
+          </div>
+          <div id="appointmentsList" class="appointments-list" style="margin-top: 14px;"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- PRINTABLE TRIAGE / PRE-VISIT REPORT -->
   <section id="printReportArea" class="print-only"></section>
 
   <script src="{{ url_for('static', filename='app.js') }}"></script>

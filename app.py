@@ -1,8 +1,9 @@
-"""Flask backend serving Patient Auth, Mumbai Area Routing, ML Predictions, Chatbot, and SQLite Appointments."""
+"""Flask backend for MedAssist Mumbai: OTP/Email Auth, Guest Triage, GPS Location Routing, ML & Chatbot."""
 
 from pathlib import Path
 import json
 import os
+import random
 import secrets
 import joblib
 import pandas as pd
@@ -11,11 +12,14 @@ from flask import Flask, jsonify, render_template, request, session
 from chatbot import build_chat_response
 from db import (
     MUMBAI_AREAS,
+    MUMBAI_LOCATIONS,
     authenticate_patient,
     cancel_appointment,
     create_appointment,
+    detect_nearest_area,
     get_appointments,
     get_doctors,
+    get_or_create_patient_by_phone,
     get_patient_by_id,
     init_db,
     register_patient,
@@ -60,6 +64,9 @@ def _current_area(explicit_area: str | None = None) -> str:
 def run_symptom_prediction(selected_symptoms: list[str], area: str = "") -> dict:
     """Predict top 3 conditions and attach Mumbai area-aware specialist + precaution guidance."""
     clean_symptoms = [s for s in selected_symptoms if s in SYMPTOM_KEYS]
+    if not clean_symptoms:
+        clean_symptoms = ["low_fever"]
+
     row = pd.DataFrame([{k: (1 if k in clean_symptoms else 0) for k in SYMPTOM_KEYS}])
 
     probs = MODEL.predict_proba(row)[0]
@@ -80,7 +87,21 @@ def run_symptom_prediction(selected_symptoms: list[str], area: str = "") -> dict
 
     primary_cond = top_predictions[0]["condition"]
     primary_info = CONDITIONS_INFO[primary_cond]
-    doc_result = get_doctors(primary_info["specialist"], area=area, include_nearby=False)
+    # Keep user's selected neighborhood clinics first, then nearest Mumbai specialist referrals
+    area_docs = get_doctors(area=area, include_nearby=True)["doctors"]
+    area_lower = area.strip().lower() if area and area.lower() != "all" else ""
+    ordered_docs = sorted(
+        area_docs,
+        key=lambda d: (
+            0 if (not area_lower or d["area"].lower() == area_lower) else 1,
+            0 if d["specialty"] == primary_info["specialist"] else 1,
+            d["distance_km"],
+        ),
+    )
+    in_area_spec = [
+        d for d in ordered_docs
+        if (not area_lower or d["area"].lower() == area_lower) and d["specialty"] == primary_info["specialist"]
+    ]
 
     return {
         "selected_symptoms": clean_symptoms,
@@ -88,8 +109,8 @@ def run_symptom_prediction(selected_symptoms: list[str], area: str = "") -> dict
         "recommended_specialty": primary_info["specialist"],
         "urgency": primary_info["urgency"],
         "precautions": primary_info["precautions"],
-        "recommended_doctors": doc_result["doctors"],
-        "doctors_fallback_used": doc_result["fallback_used"],
+        "recommended_doctors": ordered_docs[:6],
+        "doctors_fallback_used": len(in_area_spec) == 0,
     }
 
 
@@ -104,11 +125,54 @@ def api_me():
     return jsonify(
         {
             "authenticated": patient is not None,
+            "guest_mode": bool(session.get("guest_mode", False)),
             "patient": patient,
             "selected_area": _current_area(),
             "areas": MUMBAI_AREAS,
+            "locations": MUMBAI_LOCATIONS,
         }
     )
+
+
+@app.route("/api/guest", methods=["POST"])
+def api_guest():
+    session["guest_mode"] = True
+    return jsonify({"guest_mode": True})
+
+
+@app.route("/api/otp/send", methods=["POST"])
+def api_otp_send():
+    payload = request.get_json(silent=True) or {}
+    digits = "".join(ch for ch in str(payload.get("phone", "")) if ch.isdigit())
+    if len(digits) < 10:
+        return jsonify({"error": "Please enter a valid 10-digit +91 mobile number."}), 400
+
+    phone = digits[-10:]
+    otp = f"{random.randint(1000, 9999)}"
+    session["pending_otp_phone"] = phone
+    session["pending_otp_code"] = otp
+    return jsonify({"ok": True, "phone": phone, "demo_otp": otp})
+
+
+@app.route("/api/otp/verify", methods=["POST"])
+def api_otp_verify():
+    payload = request.get_json(silent=True) or {}
+    digits = "".join(ch for ch in str(payload.get("phone", "")) if ch.isdigit())[-10:]
+    otp = str(payload.get("otp", "")).strip()
+
+    expected_phone = session.get("pending_otp_phone")
+    expected_code = session.get("pending_otp_code")
+    if not expected_code or digits != expected_phone or otp != expected_code:
+        return jsonify({"error": "Invalid OTP code. Please check and try again."}), 401
+
+    patient = get_or_create_patient_by_phone(digits, area=_current_area())
+    session["patient_db_id"] = patient["id"]
+    session["guest_mode"] = False
+    session.pop("pending_otp_phone", None)
+    session.pop("pending_otp_code", None)
+    if patient.get("area") and not session.get("selected_area"):
+        session["selected_area"] = patient["area"]
+    return jsonify({"patient": patient, "selected_area": _current_area()})
 
 
 @app.route("/api/register", methods=["POST"])
@@ -126,6 +190,7 @@ def api_register():
         return jsonify({"error": err}), 409
 
     session["patient_db_id"] = patient["id"]
+    session["guest_mode"] = False
     if patient.get("area"):
         session["selected_area"] = patient["area"]
     return jsonify({"patient": patient}), 201
@@ -144,7 +209,8 @@ def api_login():
         return jsonify({"error": "Invalid Patient ID / Email or Password."}), 401
 
     session["patient_db_id"] = patient["id"]
-    if patient.get("area"):
+    session["guest_mode"] = False
+    if patient.get("area") and not session.get("selected_area"):
         session["selected_area"] = patient["area"]
     return jsonify({"patient": patient, "selected_area": _current_area()})
 
@@ -168,12 +234,25 @@ def api_location():
     patient = _current_patient()
     if patient:
         update_patient_area(patient["id"], matched)
-    return jsonify({"area": matched})
+    loc_obj = next((l for l in MUMBAI_LOCATIONS if l["area"] == matched), None)
+    return jsonify({"area": matched, "location": loc_obj})
 
 
-@app.route("/api/areas", methods=["GET"])
-def api_areas():
-    return jsonify({"areas": MUMBAI_AREAS})
+@app.route("/api/locations/detect", methods=["POST"])
+def api_detect_location():
+    payload = request.get_json(silent=True) or {}
+    lat = payload.get("lat")
+    lng = payload.get("lng")
+    if lat is not None and lng is not None:
+        nearest = detect_nearest_area(float(lat), float(lng))
+    else:
+        nearest = MUMBAI_LOCATIONS[0]  # Default Andheri West if GPS coords unavailable
+
+    session["selected_area"] = nearest["area"]
+    patient = _current_patient()
+    if patient:
+        update_patient_area(patient["id"], nearest["area"])
+    return jsonify({"area": nearest["area"], "location": nearest})
 
 
 @app.route("/api/symptoms", methods=["GET"])
@@ -225,7 +304,7 @@ def api_doctors():
 def api_appointments():
     patient = _current_patient()
     if not patient:
-        return jsonify({"error": "Please sign in as a patient first."}), 401
+        return jsonify({"error": "Please sign in with Mobile OTP or Email to book or view records."}), 401
 
     if request.method == "GET":
         return jsonify({"appointments": get_appointments(patient["id"])})
@@ -244,7 +323,7 @@ def api_appointments():
 def api_cancel_appointment(ticket_code: str):
     patient = _current_patient()
     if not patient:
-        return jsonify({"error": "Please sign in as a patient first."}), 401
+        return jsonify({"error": "Please sign in first."}), 401
     if cancel_appointment(ticket_code, patient_user_id=patient["id"]):
         return jsonify({"status": "Cancelled", "ticket_code": ticket_code})
     return jsonify({"error": "Appointment ticket not found."}), 404

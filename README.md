@@ -2,30 +2,29 @@
 
 **Live Website:** https://vaishnavi6.pythonanywhere.com
 
-An interactive full-stack healthcare triage web application combining **Patient Authentication**, a **Mumbai Area Selector** (Worli, Lower Parel, Dadar, Bandra, Andheri, Powai, Colaba), a **Machine Learning Symptom Classifier**, an **AI Triage Chatbot**, and **SQLite Appointment Booking** with printable pre-visit medical summary tickets.
+An interactive full-stack healthcare triage web application combining **+91 Mobile OTP & Guest Quick Triage**, a **Blinkit/Zepto-Style Mumbai Location & Pincode Picker**, a **5-Step Guided ML Symptom Checker**, an **AI Triage Chatbot**, and **Verified Mumbai Hospital/Clinic Routing** with printable pre-visit medical reports.
 
 ---
 
 ## Key Features
 
-1. **ML Symptom Checker**
-   - Multi-symptom selection with live search across **45 symptoms**.
-   - Powered by a **Random Forest Classifier** (`scikit-learn`) trained on 3,600 patient-symptom profiles covering **12 conditions** (**99.86%** held-out test accuracy).
-   - Outputs **Top 3 possible conditions** with confidence bars, **Urgency Level** (`Low / Medium / High`), **Safe Precautions**, and **Recommended Specialist**.
+1. **Frictionless Patient Access (+91 OTP, Email & Guest Triage)**
+   - **Mobile OTP Login (`+91`):** Quick phone OTP flow (with instant demo OTP verification) alongside Email/Password login and `PAT-1001` demo access.
+   - **Continue as Guest for Quick Triage:** Zero login wall for urgent symptom checking; prompts sign-in only when saving reports or booking clinic appointments.
+   - **Emergency Helpline (108):** Always accessible **Call 108** button in the header and triage results.
 
-2. **MedAssist AI Triage Chatbot**
-   - Understands natural-language symptom descriptions (e.g., *"I have a throbbing headache and nausea"*).
-   - Detects emergency red flags (`chest pain`, `difficulty breathing`, `fainting`, `confusion`) and prioritizes urgent safety alerts.
-   - Asks targeted follow-up questions with quick-reply chips and links directly to matching specialists.
-   - Runs **100% offline** with zero external API keys required for reliable live demos.
+2. **Blinkit / Zepto-Style Mumbai Location & Pincode Picker**
+   - Persistent top-left neighborhood selector with **One-Tap GPS Auto-Detect** and pincode/area search (`Andheri West 400053`, `Bandra West 400050`, `Powai 400076`, `Dadar 400014`, `Worli 400018`, `Lower Parel 400013`, `Colaba 400005`, `Borivali West 400092`).
+   - Routes **26 verified Mumbai doctors/hospitals across 8 departments** prioritizing the patient's selected neighborhood.
 
-3. **Patient Login & Mumbai Location-Based Doctor Showcase (SQLite)**
-   - Secure Patient Registration & Login (`Patient ID` like `PAT-1001` or email + hashed password; includes 1-click Demo Account `PAT-1001` / `medassist123`).
-   - Blinkit/Zepto-style **Mumbai Location Selector** (`Worli`, `Lower Parel`, `Dadar`, `Bandra`, `Andheri`, `Powai`, `Colaba`) filtering **22 specialists across 8 departments** by neighborhood.
-   - Interactive **Doctor Showcase Carousel** with elevated active specialist card, slot booking, unique ticket codes (`MED-2026-1001`), and cancellation.
+3. **5-Step Guided Symptom Checker (Random Forest ML)**
+   - Step-by-step guided triage covering primary concern, **45 symptoms**, severity (`Mild / Moderate / High`), duration, and red-flag screening.
+   - Powered by a **Random Forest Classifier** (`scikit-learn`) trained on 3,600 patient records across **12 conditions** (**99.86%** held-out test accuracy).
+   - Displays urgency guidance, **Nearby Verified Hospitals & Clinics**, neighborhood map, precautions, and **Download Triage Summary (PDF)**.
 
-4. **Printable Pre-Visit Summary Report**
-   - Generates a clean, print-ready / Save-as-PDF ticket containing patient details, doctor schedule, predicted assessment, urgency, and reported symptoms.
+4. **MedAssist AI Triage Chatbot & SQLite Health Records**
+   - Offline NLP triage chatbot detecting red flags and routing directly to nearby Mumbai specialists.
+   - Saves booked appointments (`MED-2026-XXXX`) per patient in SQLite (`medassist.db`) with cancellation and printable pre-visit tickets.
 
 ---
 
