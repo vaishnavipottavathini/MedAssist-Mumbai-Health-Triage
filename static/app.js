@@ -1,5 +1,6 @@
 const state = {
   patient: null,
+  isAdmin: false,
   guestMode: false,
   selectedArea: "Andheri West",
   locations: [],
@@ -15,6 +16,7 @@ const state = {
   currentClinicSpec: "All",
   chatContextSymptoms: [],
   pendingActionAfterAuth: null,
+  leafletMap: null,
 };
 
 const CONCERNS = [
@@ -26,6 +28,18 @@ const CONCERNS = [
   { label: "Breathing or Urinary", syms: ["shortness_of_breath", "wheezing", "burning_urination"] },
 ];
 
+// --- LANGUAGE SWITCHER (Upgrade 1: EN | MR | HI) ---
+const LANG_ORDER = ["en", "mr", "hi"];
+let currentLang = localStorage.getItem("medassist_lang") || "en";
+
+document.querySelectorAll(".lang-toggle-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const nextIdx = (LANG_ORDER.indexOf(currentLang) + 1) % LANG_ORDER.length;
+    currentLang = LANG_ORDER[nextIdx];
+    window.applyMedAssistLanguage(currentLang);
+  });
+});
+
 // --- NAVIGATION ---
 document.querySelectorAll(".nav-link").forEach((btn) => {
   btn.addEventListener("click", () => switchTab(btn.dataset.tab));
@@ -35,6 +49,9 @@ document.getElementById("brandHomeBtn").addEventListener("click", () => switchTa
 function switchTab(tabName) {
   document.querySelectorAll(".nav-link").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabName));
   document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tabName}`));
+  if (tabName === "admin" && state.isAdmin) {
+    loadAdminDashboard();
+  }
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -55,6 +72,7 @@ function createPinSvg(cls = "icon-svg icon-pin-sm") {
 
 // --- INIT ---
 async function init() {
+  window.state = state;
   const today = new Date().toISOString().split("T")[0];
   document.getElementById("bookDate").value = today;
   document.getElementById("bookDate").min = today;
@@ -67,27 +85,37 @@ async function init() {
   state.locations = meRes.locations || [];
   state.symptoms = symRes.symptoms || [];
   state.patient = meRes.patient || null;
+  state.isAdmin = Boolean(meRes.is_admin);
   state.guestMode = Boolean(meRes.guest_mode);
   state.selectedArea = meRes.selected_area || "Andheri West";
 
+  if (meRes.gemini_enabled) {
+    document.getElementById("chatbotEngineBadge").textContent = "Gemini AI + Local ML Active";
+  }
+
+  populateAdminAreaFilter();
   renderConcernCards();
   renderSymptoms();
   renderLocationChips();
   updateHeaderAuthAndArea();
   updateWizardUI();
+  window.applyMedAssistLanguage(currentLang);
 
-  if (!state.patient && !state.guestMode) {
+  if (!state.patient && !state.guestMode && !state.isAdmin) {
     document.getElementById("authScreen").classList.remove("hidden");
-  } else if (!meRes.selected_area) {
+  } else if (!meRes.selected_area && !state.isAdmin) {
     openLocationModal(true);
   }
 
   await loadClinicsPage();
-  await loadAppointments();
+  await loadRecordsTab();
   initWelcomeChat();
+  if (state.isAdmin) {
+    showAdminDashboardUI();
+  }
 }
 
-// --- AUTH SCREEN (OTP + Email + Guest) ---
+// --- AUTH SCREEN (OTP + Email + Guest + Admin shortcut) ---
 function showAuthError(msg) {
   const box = document.getElementById("authErrorBox");
   box.textContent = msg;
@@ -143,9 +171,7 @@ document.getElementById("otpSendForm").addEventListener("submit", async (e) => {
   });
   const data = await res.json();
   if (!res.ok) return showAuthError(data.error || "Could not send OTP.");
-
-  const banner = document.getElementById("demoOtpBanner");
-  banner.textContent = `OTP sent to +91 ${data.phone} • Demo OTP: ${data.demo_otp}`;
+  document.getElementById("demoOtpBanner").textContent = `OTP sent to +91 ${data.phone} • Demo OTP: ${data.demo_otp}`;
   document.getElementById("otpVerifyForm").classList.remove("hidden");
   document.getElementById("otpCodeInput").value = data.demo_otp;
 });
@@ -221,13 +247,18 @@ document.getElementById("continueGuestBtn").addEventListener("click", async () =
   openLocationModal(true);
 });
 
+document.getElementById("openAdminFromAuthBtn").addEventListener("click", () => {
+  document.getElementById("authScreen").classList.add("hidden");
+  switchTab("admin");
+});
+
 async function completeLogin(data) {
   state.patient = data.patient;
   state.guestMode = false;
   if (data.selected_area) state.selectedArea = data.selected_area;
   document.getElementById("authScreen").classList.add("hidden");
   updateHeaderAuthAndArea();
-  await loadAppointments();
+  await loadRecordsTab();
   await loadClinicsPage();
 
   if (state.pendingActionAfterAuth) {
@@ -246,9 +277,10 @@ document.getElementById("headerSignInBtn").addEventListener("click", () => {
 document.getElementById("logoutBtn").addEventListener("click", async () => {
   await fetch("/api/logout", { method: "POST" });
   state.patient = null;
+  state.isAdmin = false;
   state.guestMode = false;
   updateHeaderAuthAndArea();
-  await loadAppointments();
+  await loadRecordsTab();
   document.getElementById("authScreen").classList.remove("hidden");
 });
 
@@ -275,7 +307,7 @@ function updateHeaderAuthAndArea() {
   document.getElementById("mapAreaBadge").textContent = label;
 }
 
-// --- BLINKIT / ZEPTO LOCATION PICKER ---
+// --- LOCATION PICKER ---
 function openLocationModal(allowClose = true) {
   document.getElementById("closeLocationModalBtn").classList.toggle("hidden", !allowClose);
   document.getElementById("locationSearchInput").value = "";
@@ -287,10 +319,7 @@ document.getElementById("openLocationBtn").addEventListener("click", () => openL
 document.getElementById("closeLocationModalBtn").addEventListener("click", () => {
   document.getElementById("locationModal").classList.add("hidden");
 });
-
-document.getElementById("locationSearchInput").addEventListener("input", (e) => {
-  renderLocationChips(e.target.value);
-});
+document.getElementById("locationSearchInput").addEventListener("input", (e) => renderLocationChips(e.target.value));
 
 function renderLocationChips(query = "") {
   const grid = document.getElementById("locationChipsGrid");
@@ -314,7 +343,6 @@ document.getElementById("detectGpsBtn").addEventListener("click", () => {
   const status = document.getElementById("gpsStatusText");
   status.classList.remove("hidden");
   status.textContent = "Detecting GPS coordinates...";
-
   const finishDetect = async (coords) => {
     const res = await fetch("/api/locations/detect", {
       method: "POST",
@@ -323,9 +351,8 @@ document.getElementById("detectGpsBtn").addEventListener("click", () => {
     });
     const data = await res.json();
     status.textContent = `Detected nearest Mumbai zone: ${data.area} (${data.location.pincode})`;
-    setTimeout(() => selectLocation(data.area), 500);
+    setTimeout(() => selectLocation(data.area), 400);
   };
-
   if (navigator.geolocation) {
     navigator.geolocation.getCurrentPosition(
       (pos) => finishDetect({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
@@ -352,7 +379,57 @@ async function selectLocation(area) {
   }
 }
 
-// --- SCREEN 3: 5-STEP SYMPTOM WIZARD ---
+// --- VOICE INPUT (Upgrade 3) ---
+function startVoiceCapture(onTranscript, statusEl) {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    alert("Voice input works in Chrome / Edge browsers. Please type your symptoms.");
+    return;
+  }
+  const rec = new SpeechRec();
+  rec.lang = "en-IN";
+  rec.interimResults = false;
+  if (statusEl) {
+    statusEl.classList.remove("hidden");
+    statusEl.textContent = "Listening... speak your symptoms clearly (e.g., 'fever and body ache').";
+  }
+  rec.onresult = (event) => {
+    const text = event.results[0][0].transcript;
+    if (statusEl) statusEl.textContent = `Heard: "${text}"`;
+    onTranscript(text);
+  };
+  rec.onerror = () => {
+    if (statusEl) statusEl.textContent = "Could not capture voice—please type or try again.";
+  };
+  rec.start();
+}
+
+document.getElementById("voiceSymptomBtn").addEventListener("click", () => {
+  const statusEl = document.getElementById("voiceSymptomStatus");
+  startVoiceCapture((spoken) => {
+    const lower = spoken.toLowerCase();
+    let matched = 0;
+    state.symptoms.forEach((s) => {
+      const words = s.label.toLowerCase().split(" ");
+      if (lower.includes(s.label.toLowerCase()) || words.some((w) => w.length > 3 && lower.includes(w))) {
+        state.selectedSymptoms.add(s.key);
+        matched++;
+      }
+    });
+    document.getElementById("selectedCount").textContent = `${state.selectedSymptoms.size} selected`;
+    renderSymptoms(document.getElementById("symptomSearch").value);
+    if (statusEl) statusEl.textContent = `Heard: "${spoken}" — auto-selected ${matched} matching symptom(s).`;
+  }, statusEl);
+});
+
+document.getElementById("voiceChatBtn").addEventListener("click", () => {
+  startVoiceCapture((spoken) => {
+    document.getElementById("chatInput").value = spoken;
+    sendChatMessage(spoken);
+  }, null);
+});
+
+// --- 5-STEP SYMPTOM WIZARD ---
 function renderConcernCards() {
   const grid = document.getElementById("concernGrid");
   grid.innerHTML = "";
@@ -425,8 +502,9 @@ function updateWizardUI() {
     el.classList.toggle("hidden", Number(el.dataset.step) !== state.wizardStep);
   });
   document.getElementById("wizardBackBtn").disabled = state.wizardStep === 1;
+  const dict = window.MEDASSIST_I18N?.[currentLang] || {};
   document.getElementById("wizardNextBtn").textContent =
-    state.wizardStep === 5 ? "View Triage Results →" : "Next Question →";
+    state.wizardStep === 5 ? (dict.viewResultsBtn || "View Triage Results →") : (dict.nextBtn || "Next Question →");
 
   if (state.wizardStep === 5) {
     const syms = Array.from(state.selectedSymptoms).map((s) => s.replaceAll("_", " ")).join(", ") || "General checkup";
@@ -464,17 +542,25 @@ document.getElementById("retakeTriageBtn").addEventListener("click", () => {
   document.getElementById("wizardView").classList.remove("hidden");
 });
 
-// --- SCREEN 4: TRIAGE RESULTS & CLINIC ROUTING ---
+// --- SCREEN 4: TRIAGE RESULTS + INTERACTIVE LEAFLET MAP ---
 async function runPredictionFlow() {
   const syms = state.selectedSymptoms.size > 0 ? Array.from(state.selectedSymptoms) : ["low_fever"];
+  const finalUrgency = (state.redFlag === "Yes" || state.severity === "High") ? "High" : null;
   const res = await fetch("/api/predict", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ symptoms: syms, area: state.selectedArea }),
+    body: JSON.stringify({
+      symptoms: syms,
+      area: state.selectedArea,
+      severity: state.severity,
+      duration: state.duration,
+      final_urgency: finalUrgency,
+    }),
   });
   const data = await res.json();
   state.lastPrediction = data;
   renderTriageResults(data);
+  if (state.patient) await loadRecordsTab();
 }
 
 function renderTriageResults(data) {
@@ -523,6 +609,63 @@ function renderTriageResults(data) {
   });
 
   renderFilteredResultClinics("all");
+  renderMumbaiLeafletMap(data.area_center, data.recommended_doctors || []);
+}
+
+function renderMumbaiLeafletMap(center, doctors) {
+  const mapEl = document.getElementById("mumbaiLeafletMap");
+  const fallbackSvg = document.getElementById("fallbackSvgMap");
+  if (typeof L === "undefined") {
+    mapEl.classList.add("hidden");
+    fallbackSvg.classList.remove("hidden");
+    return;
+  }
+  mapEl.classList.remove("hidden");
+  fallbackSvg.classList.add("hidden");
+
+  if (state.leafletMap) {
+    state.leafletMap.remove();
+    state.leafletMap = null;
+  }
+
+  const lat = center?.lat || 19.1364;
+  const lng = center?.lng || 72.8296;
+  const map = L.map("mumbaiLeafletMap", { zoomControl: true }).setView([lat, lng], 14);
+  state.leafletMap = map;
+
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: "&copy; OpenStreetMap",
+    maxZoom: 18,
+  }).addTo(map);
+
+  // User location marker
+  L.circleMarker([lat, lng], {
+    radius: 8,
+    fillColor: "#2563eb",
+    color: "#ffffff",
+    weight: 2,
+    fillOpacity: 0.95,
+  })
+    .addTo(map)
+    .bindPopup(`<strong>You Are Here</strong><br>${state.selectedArea}, Mumbai`)
+    .openPopup();
+
+  doctors.forEach((doc) => {
+    if (!doc.lat || !doc.lng) return;
+    L.circleMarker([doc.lat, doc.lng], {
+      radius: 7,
+      fillColor: "#0f6b66",
+      color: "#ffffff",
+      weight: 2,
+      fillOpacity: 0.92,
+    })
+      .addTo(map)
+      .bindPopup(
+        `<strong>${doc.hospital_name || doc.name}</strong><br>${doc.name} (${doc.specialty})<br>Wait: ~${doc.wait_mins} mins • ₹${doc.fee}`
+      );
+  });
+
+  setTimeout(() => map.invalidateSize(), 150);
 }
 
 document.getElementById("resultFilterChips").addEventListener("click", (e) => {
@@ -547,7 +690,6 @@ function renderFilteredResultClinics(filterType) {
     wrap.innerHTML = `<div class="clinic-card"><p class="muted" style="margin:0;">No clinics match that filter—click <strong>Open Now</strong> to view all nearby facilities.</p></div>`;
     return;
   }
-
   docs.forEach((doc) => wrap.appendChild(buildClinicCard(doc, true)));
 }
 
@@ -603,7 +745,6 @@ function buildClinicCard(doc, showTwoButtons = false) {
   return card;
 }
 
-// --- REQUIRE LOGIN ONLY WHEN SAVING / BOOKING (Frictionless Guest UX) ---
 function requireAuthThen(actionFn) {
   if (state.patient) {
     actionFn();
@@ -619,7 +760,6 @@ document.getElementById("downloadPdfBtn").addEventListener("click", () => {
     const top = state.lastPrediction.top_predictions[0];
     printSummaryReport({
       ticket_code: "TRIAGE-REPORT",
-      status: "Completed Assessment",
       patient_name: state.patient.full_name,
       patient_age: state.patient.age,
       patient_phone: state.patient.phone,
@@ -628,7 +768,6 @@ document.getElementById("downloadPdfBtn").addEventListener("click", () => {
       location: `${state.selectedArea}, Mumbai`,
       appointment_date: new Date().toISOString().split("T")[0],
       appointment_slot: "Pre-Visit Triage",
-      fee: "N/A",
       predicted_condition: `${top.condition} (${top.confidence}%)`,
       urgency_level: state.lastPrediction.urgency,
       symptoms_summary: Array.from(state.selectedSymptoms).map((s) => s.replaceAll("_", " ")).join(", "),
@@ -688,7 +827,7 @@ function renderAllClinicsList() {
   list.forEach((doc) => wrap.appendChild(buildClinicCard(doc, false)));
 }
 
-// --- BOOKING MODAL ---
+// --- BOOKING MODAL + ICS CALENDAR ---
 function openBookingModal(doc, visitType) {
   document.getElementById("bookingSuccessCard").classList.add("hidden");
   document.getElementById("bookModalTitle").textContent = `${visitType}: ${doc.hospital_name || doc.name}`;
@@ -746,15 +885,27 @@ document.getElementById("bookingForm").addEventListener("submit", async (e) => {
   title.textContent = `Appointment Confirmed! Ticket: ${appt.ticket_code}`;
   const sub = document.createElement("div");
   sub.textContent = `${appt.hospital_name || appt.doctor_name} (${appt.doctor_name}) • ${appt.appointment_date} at ${appt.appointment_slot}`;
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "btn-teal";
-  btn.style.marginTop = "8px";
-  btn.textContent = "Print / Save PDF Pre-Visit Report";
-  btn.addEventListener("click", () => printSummaryReport(appt));
-  banner.append(title, sub, btn);
 
-  await loadAppointments();
+  const btnRow = document.createElement("div");
+  btnRow.style.display = "flex";
+  btnRow.style.gap = "8px";
+  btnRow.style.marginTop = "8px";
+
+  const printBtn = document.createElement("button");
+  printBtn.type = "button";
+  printBtn.className = "btn-teal";
+  printBtn.textContent = "Print / PDF Report";
+  printBtn.addEventListener("click", () => printSummaryReport(appt));
+
+  const icsLink = document.createElement("a");
+  icsLink.href = `/api/appointments/${appt.ticket_code}/ics`;
+  icsLink.className = "btn-outline-sm";
+  icsLink.textContent = "📅 Add to Calendar (.ics)";
+
+  btnRow.append(printBtn, icsLink);
+  banner.append(title, sub, btnRow);
+
+  await loadRecordsTab();
 });
 
 // --- CHATBOT ---
@@ -762,7 +913,7 @@ function initWelcomeChat() {
   const container = document.getElementById("chatMessages");
   container.innerHTML = "";
   state.chatContextSymptoms = [];
-  appendChatMessage("bot", "Hello! I'm MedAssist. Tell me your symptoms in plain English and I'll guide you to a verified clinic nearby.");
+  appendChatMessage("bot", "Hello! I'm MedAssist. Tell me your symptoms in plain English (or click 🎙️ to speak) and I'll guide you to a verified clinic nearby.");
   renderQuickReplies(["Fever and body ache", "Throbbing headache & nausea", "Heartburn after meals", "Show available doctors"]);
 }
 
@@ -830,49 +981,252 @@ document.getElementById("closeEmergencyBtn").addEventListener("click", () => {
   document.getElementById("emergencyModal").classList.add("hidden");
 });
 
-// --- APPOINTMENTS & PRINT ---
-async function loadAppointments() {
-  const wrap = document.getElementById("appointmentsList");
+// --- RECORDS TAB: APPOINTMENTS + SAVED TRIAGE + VITALS LOG (Upgrade 3 & 4) ---
+async function loadRecordsTab() {
+  const apptsWrap = document.getElementById("appointmentsList");
+  const triageWrap = document.getElementById("triageHistoryList");
+  const vitalsWrap = document.getElementById("vitalsList");
+
   if (!state.patient) {
     document.getElementById("apptCountBadge").textContent = "0";
-    wrap.innerHTML = `<p class="muted">You are currently browsing as Guest. <button class="link-teal" type="button" onclick="document.getElementById('authScreen').classList.remove('hidden')">Sign in with Mobile OTP or Email</button> to view saved tickets &amp; health records.</p>`;
+    const signInMsg = `<p class="muted small">You are browsing as Guest. <button class="link-teal" type="button" onclick="document.getElementById('authScreen').classList.remove('hidden')">Sign in with Mobile OTP or Email</button> to view saved tickets, triage history &amp; vitals.</p>`;
+    apptsWrap.innerHTML = signInMsg;
+    triageWrap.innerHTML = "";
+    vitalsWrap.innerHTML = `<p class="muted small">Sign in to log and track vitals.</p>`;
     return;
   }
-  const data = await fetch("/api/appointments").then((r) => r.json());
-  const list = data.appointments || [];
-  document.getElementById("apptCountBadge").textContent = String(list.filter((a) => a.status === "Confirmed").length);
 
-  wrap.innerHTML = "";
-  if (list.length === 0) {
-    wrap.innerHTML = `<p class="muted">No appointments booked yet. Run Symptom Checker or open Find Clinics to book.</p>`;
+  const [apptRes, triageRes, vitalRes] = await Promise.all([
+    fetch("/api/appointments").then((r) => r.json()),
+    fetch("/api/triage-history").then((r) => r.json()),
+    fetch("/api/vitals").then((r) => r.json()),
+  ]);
+
+  const appts = apptRes.appointments || [];
+  document.getElementById("apptCountBadge").textContent = String(appts.filter((a) => a.status === "Confirmed").length);
+
+  apptsWrap.innerHTML = "";
+  if (appts.length === 0) {
+    apptsWrap.innerHTML = `<p class="muted small">No appointments booked yet.</p>`;
+  } else {
+    appts.forEach((appt) => {
+      const card = document.createElement("div");
+      card.className = "appt-card";
+      const left = document.createElement("div");
+      left.innerHTML = `<strong>${appt.ticket_code} — ${appt.patient_name} (${appt.status})</strong><div class="muted small">${appt.hospital_name || appt.doctor_name} • ${appt.doctor_name} (${appt.specialty}) | ${appt.appointment_date} at ${appt.appointment_slot}</div>`;
+      const actions = document.createElement("div");
+      actions.className = "appt-actions";
+
+      const icsA = document.createElement("a");
+      icsA.href = `/api/appointments/${appt.ticket_code}/ics`;
+      icsA.className = "btn-outline-sm";
+      icsA.textContent = "📅 .ics";
+
+      const pBtn = document.createElement("button");
+      pBtn.type = "button";
+      pBtn.className = "btn-outline-sm";
+      pBtn.textContent = "Print";
+      pBtn.addEventListener("click", () => printSummaryReport(appt));
+
+      actions.append(icsA, pBtn);
+      if (appt.status === "Confirmed") {
+        const cBtn = document.createElement("button");
+        cBtn.type = "button";
+        cBtn.className = "btn-danger";
+        cBtn.textContent = "Cancel";
+        cBtn.addEventListener("click", async () => {
+          await fetch(`/api/appointments/${appt.ticket_code}/cancel`, { method: "POST" });
+          await loadRecordsTab();
+        });
+        actions.appendChild(cBtn);
+      }
+      card.append(left, actions);
+      apptsWrap.appendChild(card);
+    });
+  }
+
+  const triages = triageRes.records || [];
+  triageWrap.innerHTML = "";
+  if (triages.length === 0) {
+    triageWrap.innerHTML = `<p class="muted small">Complete a Symptom Checker run to save an assessment here.</p>`;
+  } else {
+    triages.slice(0, 6).forEach((t) => {
+      const row = document.createElement("div");
+      row.className = "appt-card";
+      row.innerHTML = `<div><strong>${t.predicted_condition} (${t.confidence}%) • ${t.urgency} Urgency</strong><div class="muted small">${t.created_at} • ${t.area} • Symptoms: ${t.symptoms_summary}</div></div>`;
+      triageWrap.appendChild(row);
+    });
+  }
+
+  const vitals = vitalRes.vitals || [];
+  vitalsWrap.innerHTML = "";
+  if (vitals.length === 0) {
+    vitalsWrap.innerHTML = `<p class="muted small">No vitals logged yet.</p>`;
+  } else {
+    vitals.slice(0, 6).forEach((v) => {
+      const row = document.createElement("div");
+      row.className = "appt-card";
+      row.innerHTML = `<div><strong>Temp: ${v.temperature_f || "-"}°F • BP: ${v.bp || "-"} • HR: ${v.heart_rate || "-"} bpm</strong><div class="muted small">${v.recorded_at}${v.notes ? " • " + v.notes : ""}</div></div>`;
+      vitalsWrap.appendChild(row);
+    });
+  }
+}
+
+document.getElementById("vitalsForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  requireAuthThen(async () => {
+    const res = await fetch("/api/vitals", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        temperature_f: document.getElementById("vitalTemp").value,
+        bp: document.getElementById("vitalBp").value,
+        heart_rate: document.getElementById("vitalHr").value,
+        notes: document.getElementById("vitalNotes").value,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) return alert(data.error || "Could not save vitals.");
+    e.target.reset();
+    await loadRecordsTab();
+  });
+});
+
+// --- UPGRADE 5: CLINIC / DOCTOR ADMIN DASHBOARD ---
+function populateAdminAreaFilter() {
+  const sel = document.getElementById("adminAreaFilter");
+  state.locations.forEach((loc) => {
+    const opt = document.createElement("option");
+    opt.value = loc.area;
+    opt.textContent = loc.area;
+    sel.appendChild(opt);
+  });
+}
+
+document.getElementById("demoAdminBtn").addEventListener("click", () => {
+  document.getElementById("adminIdInput").value = "ADMIN-01";
+  document.getElementById("adminPwInput").value = "admin123";
+  document.getElementById("adminLoginForm").requestSubmit();
+});
+
+document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const errBox = document.getElementById("adminErrorBox");
+  errBox.classList.add("hidden");
+  const res = await fetch("/api/admin/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      admin_id: document.getElementById("adminIdInput").value,
+      password: document.getElementById("adminPwInput").value,
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    errBox.textContent = data.error || "Invalid admin credentials.";
+    errBox.classList.remove("hidden");
     return;
   }
-  list.forEach((appt) => {
+  state.isAdmin = true;
+  showAdminDashboardUI();
+  await loadAdminDashboard();
+});
+
+document.getElementById("adminLogoutBtn").addEventListener("click", async () => {
+  await fetch("/api/admin/logout", { method: "POST" });
+  state.isAdmin = false;
+  document.getElementById("adminDashboardView").classList.add("hidden");
+  document.getElementById("adminLoginBox").classList.remove("hidden");
+});
+
+function showAdminDashboardUI() {
+  document.getElementById("adminLoginBox").classList.add("hidden");
+  document.getElementById("adminDashboardView").classList.remove("hidden");
+}
+
+document.getElementById("adminAreaFilter").addEventListener("change", loadAdminDashboard);
+document.getElementById("adminStatusFilter").addEventListener("change", loadAdminDashboard);
+
+async function loadAdminDashboard() {
+  if (!state.isAdmin) return;
+  const params = new URLSearchParams({
+    area: document.getElementById("adminAreaFilter").value,
+    status: document.getElementById("adminStatusFilter").value,
+  });
+  const res = await fetch(`/api/admin/dashboard?${params.toString()}`);
+  if (!res.ok) return;
+  const data = await res.json();
+
+  const kpis = document.getElementById("adminKpis");
+  kpis.innerHTML = "";
+  [
+    ["Total Bookings", data.total_appointments],
+    ["Active Queue", data.confirmed_count],
+    ["Completed Visits", data.completed_count],
+    ["AI Triage Runs", data.total_triage_assessments],
+  ].forEach(([label, val]) => {
     const card = document.createElement("div");
-    card.className = "appt-card";
-    const left = document.createElement("div");
-    left.innerHTML = `<strong>${appt.ticket_code} — ${appt.patient_name} (${appt.status})</strong><div class="muted small">${appt.hospital_name || appt.doctor_name} • ${appt.doctor_name} (${appt.specialty}) | ${appt.appointment_date} at ${appt.appointment_slot}</div>`;
-    const actions = document.createElement("div");
-    actions.className = "appt-actions";
-    const pBtn = document.createElement("button");
-    pBtn.type = "button";
-    pBtn.className = "btn-outline-sm";
-    pBtn.textContent = "Print Report";
-    pBtn.addEventListener("click", () => printSummaryReport(appt));
-    actions.appendChild(pBtn);
+    card.className = "kpi-box";
+    card.innerHTML = `<span class="muted small">${label}</span><strong class="clinical-metric">${val}</strong>`;
+    kpis.appendChild(card);
+  });
+
+  renderAdminBarChart("adminConditionsChart", data.by_condition);
+  renderAdminBarChart("adminAreasChart", data.by_area);
+
+  const qWrap = document.getElementById("adminQueueList");
+  qWrap.innerHTML = "";
+  if (data.appointments.length === 0) {
+    qWrap.innerHTML = `<p class="muted small">No appointments match this filter yet.</p>`;
+    return;
+  }
+
+  data.appointments.forEach((appt) => {
+    const row = document.createElement("div");
+    row.className = "appt-card";
+    row.innerHTML =
+      `<div>` +
+      `<strong>${appt.ticket_code} • ${appt.patient_name} (${appt.urgency_level || "Low"} Urgency) • ${appt.status}</strong>` +
+      `<div class="muted small">${appt.doctor_name} (${appt.specialty}, ${appt.doctor_area || "Mumbai"}) | ${appt.appointment_date} ${appt.appointment_slot} | Condition: ${appt.predicted_condition || "General"}</div>` +
+      `</div>`;
+    const acts = document.createElement("div");
+    acts.className = "appt-actions";
     if (appt.status === "Confirmed") {
-      const cBtn = document.createElement("button");
-      cBtn.type = "button";
-      cBtn.className = "btn-danger";
-      cBtn.textContent = "Cancel";
-      cBtn.addEventListener("click", async () => {
-        await fetch(`/api/appointments/${appt.ticket_code}/cancel`, { method: "POST" });
-        await loadAppointments();
+      const doneBtn = document.createElement("button");
+      doneBtn.type = "button";
+      doneBtn.className = "btn-teal";
+      doneBtn.textContent = "Mark Completed";
+      doneBtn.addEventListener("click", async () => {
+        await fetch(`/api/admin/appointments/${appt.ticket_code}/status`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "Completed" }),
+        });
+        await loadAdminDashboard();
       });
-      actions.appendChild(cBtn);
+      acts.appendChild(doneBtn);
     }
-    card.append(left, actions);
-    wrap.appendChild(card);
+    row.appendChild(acts);
+    qWrap.appendChild(row);
+  });
+}
+
+function renderAdminBarChart(containerId, pairs) {
+  const wrap = document.getElementById(containerId);
+  wrap.innerHTML = "";
+  if (!pairs || pairs.length === 0) {
+    wrap.innerHTML = `<p class="muted small">No data recorded yet.</p>`;
+    return;
+  }
+  const maxVal = Math.max(...pairs.map((p) => p[1]), 1);
+  pairs.forEach(([label, count]) => {
+    const pct = Math.round((count / maxVal) * 100);
+    const row = document.createElement("div");
+    row.className = "admin-bar-row";
+    row.innerHTML =
+      `<div class="admin-bar-top"><span>${label}</span><strong>${count}</strong></div>` +
+      `<div class="admin-bar-track"><div class="admin-bar-fill" style="width:${pct}%"></div></div>`;
+    wrap.appendChild(row);
   });
 }
 

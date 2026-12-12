@@ -1,4 +1,4 @@
-"""SQLite database layer for Patients (OTP & Email), Mumbai Pincodes/Clinics, and Appointments."""
+"""SQLite database layer for Patients, Mumbai Hospitals/Doctors, Triage Records, Vitals, and Appointments."""
 
 from datetime import datetime
 import math
@@ -19,6 +19,7 @@ MUMBAI_LOCATIONS = [
     {"area": "Borivali West", "pincode": "400092", "clinics_nearby": 15, "lat": 19.2307, "lng": 72.8567},
 ]
 
+AREA_COORDS = {loc["area"]: (loc["lat"], loc["lng"]) for loc in MUMBAI_LOCATIONS}
 MUMBAI_AREAS = [loc["area"] for loc in MUMBAI_LOCATIONS]
 
 # (name, specialty, area, experience, rating, fee, location, slots, hospital_name, distance_km, wait_mins, is_er)
@@ -66,13 +67,8 @@ def get_connection() -> sqlite3.Connection:
     return conn
 
 
-def _table_columns(conn: sqlite3.Connection, table_name: str) -> set[str]:
-    rows = conn.execute(f"PRAGMA table_info({table_name})").fetchall()
-    return {r["name"] for r in rows}
-
-
 def init_db() -> None:
-    """Create/upgrade tables and seed Mumbai hospitals/doctors + demo patient."""
+    """Create tables for patients, doctors, appointments, triage history, and vitals."""
     with get_connection() as conn:
         conn.execute(
             """
@@ -131,22 +127,38 @@ def init_db() -> None:
             )
             """
         )
-
-        # Upgrade schema cleanly if older medassist.db exists
-        doc_cols = _table_columns(conn, "doctors")
-        needs_reseed = False
-        for col_name, col_def in [
-            ("hospital_name", "TEXT NOT NULL DEFAULT ''"),
-            ("distance_km", "REAL NOT NULL DEFAULT 1.5"),
-            ("wait_mins", "INTEGER NOT NULL DEFAULT 15"),
-            ("is_er", "INTEGER NOT NULL DEFAULT 0"),
-        ]:
-            if col_name not in doc_cols:
-                conn.execute(f"ALTER TABLE doctors ADD COLUMN {col_name} {col_def}")
-                needs_reseed = True
-
-        if needs_reseed and conn.execute("SELECT COUNT(*) FROM appointments").fetchone()[0] == 0:
-            conn.execute("DELETE FROM doctors")
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS triage_records (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_user_id INTEGER NOT NULL,
+                area TEXT DEFAULT '',
+                symptoms_summary TEXT NOT NULL,
+                predicted_condition TEXT NOT NULL,
+                confidence REAL NOT NULL,
+                urgency TEXT NOT NULL,
+                recommended_specialty TEXT NOT NULL,
+                severity TEXT DEFAULT 'Moderate',
+                duration TEXT DEFAULT '1-3 days',
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (patient_user_id) REFERENCES patients(id)
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS patient_vitals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                patient_user_id INTEGER NOT NULL,
+                temperature_f TEXT DEFAULT '',
+                bp TEXT DEFAULT '',
+                heart_rate TEXT DEFAULT '',
+                notes TEXT DEFAULT '',
+                recorded_at TEXT NOT NULL,
+                FOREIGN KEY (patient_user_id) REFERENCES patients(id)
+            )
+            """
+        )
 
         if conn.execute("SELECT COUNT(*) FROM doctors").fetchone()[0] == 0:
             conn.executemany(
@@ -180,6 +192,17 @@ def init_db() -> None:
         conn.commit()
 
 
+def _attach_coords(doc: dict) -> dict:
+    """Add deterministic clinic coordinates around its Mumbai neighborhood for Leaflet map pins."""
+    base_lat, base_lng = AREA_COORDS.get(doc["area"], (19.0760, 72.8777))
+    angle = (doc["id"] * 1.37) % (2 * math.pi)
+    radius = 0.004 + (doc["distance_km"] * 0.0035)
+    doc["lat"] = round(base_lat + radius * math.sin(angle), 5)
+    doc["lng"] = round(base_lng + radius * math.cos(angle), 5)
+    doc["slots_list"] = doc["slots"].split(",")
+    return doc
+
+
 def _sanitize_patient(row: sqlite3.Row | None) -> dict | None:
     if not row:
         return None
@@ -191,10 +214,8 @@ def _sanitize_patient(row: sqlite3.Row | None) -> dict | None:
 def register_patient(data: dict) -> tuple[dict | None, str | None]:
     email = data["email"].strip().lower()
     with get_connection() as conn:
-        existing = conn.execute("SELECT id FROM patients WHERE LOWER(email) = ?", (email,)).fetchone()
-        if existing:
+        if conn.execute("SELECT id FROM patients WHERE LOWER(email) = ?", (email,)).fetchone():
             return None, "An account with this email already exists. Please sign in."
-
         next_num = conn.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM patients").fetchone()[0]
         patient_code = f"PAT-{1000 + next_num}"
         cur = conn.execute(
@@ -219,7 +240,6 @@ def register_patient(data: dict) -> tuple[dict | None, str | None]:
 
 
 def get_or_create_patient_by_phone(phone: str, area: str = "") -> dict:
-    """Sign in existing phone user or create a frictionless OTP patient profile."""
     clean_phone = "".join(ch for ch in phone if ch.isdigit())[-10:]
     with get_connection() as conn:
         row = conn.execute(
@@ -228,7 +248,6 @@ def get_or_create_patient_by_phone(phone: str, area: str = "") -> dict:
         ).fetchone()
         if row:
             return _sanitize_patient(row)
-
         next_num = conn.execute("SELECT COALESCE(MAX(id), 0) + 1 FROM patients").fetchone()[0]
         patient_code = f"PAT-{1000 + next_num}"
         cur = conn.execute(
@@ -277,12 +296,7 @@ def update_patient_area(patient_db_id: int, area: str) -> None:
 
 
 def detect_nearest_area(lat: float, lng: float) -> dict:
-    """Find nearest supported Mumbai neighborhood by Euclidean/Haversine distance."""
-    best = min(
-        MUMBAI_LOCATIONS,
-        key=lambda loc: math.hypot(loc["lat"] - lat, loc["lng"] - lng),
-    )
-    return best
+    return min(MUMBAI_LOCATIONS, key=lambda loc: math.hypot(loc["lat"] - lat, loc["lng"] - lng))
 
 
 def get_doctors(
@@ -297,10 +311,7 @@ def get_doctors(
             query += " AND LOWER(specialty) = LOWER(?)"
             params.append(specialty)
         query += " ORDER BY distance_km, id"
-        all_matching = [
-            dict(r) | {"slots_list": r["slots"].split(",")}
-            for r in conn.execute(query, params).fetchall()
-        ]
+        all_matching = [_attach_coords(dict(r)) for r in conn.execute(query, params).fetchall()]
 
     if not area or area.lower() == "all":
         return {"doctors": all_matching, "exact_area_count": len(all_matching), "fallback_used": False}
@@ -392,24 +403,147 @@ def get_appointments(patient_user_id: int | None = None) -> list[dict]:
     return [dict(r) for r in rows]
 
 
-def cancel_appointment(ticket_code: str, patient_user_id: int | None = None) -> bool:
+def get_appointment_by_ticket(ticket_code: str) -> dict | None:
+    with get_connection() as conn:
+        row = conn.execute(
+            """
+            SELECT a.*, d.name AS doctor_name, d.specialty, d.area AS doctor_area,
+                   d.location, d.hospital_name, d.fee
+            FROM appointments a
+            JOIN doctors d ON a.doctor_id = d.id
+            WHERE a.ticket_code = ?
+            """,
+            (ticket_code,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def update_appointment_status(ticket_code: str, status: str, patient_user_id: int | None = None) -> bool:
     with get_connection() as conn:
         if patient_user_id is not None:
             cur = conn.execute(
-                "UPDATE appointments SET status = 'Cancelled' WHERE ticket_code = ? AND patient_user_id = ?",
-                (ticket_code, patient_user_id),
+                "UPDATE appointments SET status = ? WHERE ticket_code = ? AND patient_user_id = ?",
+                (status, ticket_code, patient_user_id),
             )
         else:
             cur = conn.execute(
-                "UPDATE appointments SET status = 'Cancelled' WHERE ticket_code = ?",
-                (ticket_code,),
+                "UPDATE appointments SET status = ? WHERE ticket_code = ?",
+                (status, ticket_code),
             )
         conn.commit()
         return cur.rowcount > 0
 
 
+def save_triage_record(patient_user_id: int, data: dict) -> dict:
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    with get_connection() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO triage_records (
+                patient_user_id, area, symptoms_summary, predicted_condition,
+                confidence, urgency, recommended_specialty, severity, duration, created_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                patient_user_id,
+                data.get("area", ""),
+                data["symptoms_summary"],
+                data["predicted_condition"],
+                float(data.get("confidence", 0)),
+                data["urgency"],
+                data["recommended_specialty"],
+                data.get("severity", "Moderate"),
+                data.get("duration", "1-3 days"),
+                now_str,
+            ),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM triage_records WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row)
+
+
+def get_triage_records(patient_user_id: int | None = None) -> list[dict]:
+    with get_connection() as conn:
+        if patient_user_id is not None:
+            rows = conn.execute(
+                "SELECT * FROM triage_records WHERE patient_user_id = ? ORDER BY id DESC",
+                (patient_user_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM triage_records ORDER BY id DESC").fetchall()
+    return [dict(r) for r in rows]
+
+
+def save_patient_vital(patient_user_id: int, data: dict) -> dict:
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+    with get_connection() as conn:
+        cur = conn.execute(
+            """
+            INSERT INTO patient_vitals (patient_user_id, temperature_f, bp, heart_rate, notes, recorded_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                patient_user_id,
+                str(data.get("temperature_f", "")).strip(),
+                str(data.get("bp", "")).strip(),
+                str(data.get("heart_rate", "")).strip(),
+                str(data.get("notes", "")).strip(),
+                now_str,
+            ),
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM patient_vitals WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return dict(row)
+
+
+def get_patient_vitals(patient_user_id: int) -> list[dict]:
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT * FROM patient_vitals WHERE patient_user_id = ? ORDER BY id DESC",
+            (patient_user_id,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_admin_analytics() -> dict:
+    """Return aggregate appointment & triage stats for the Clinic Admin Dashboard."""
+    with get_connection() as conn:
+        appts = get_appointments(None)
+        triage = get_triage_records(None)
+        total_patients = conn.execute("SELECT COUNT(*) FROM patients").fetchone()[0]
+
+    by_area: dict[str, int] = {}
+    by_condition: dict[str, int] = {}
+    by_urgency: dict[str, int] = {"High": 0, "Medium": 0, "Low": 0}
+
+    for a in appts:
+        area = a.get("doctor_area") or "Mumbai"
+        by_area[area] = by_area.get(area, 0) + 1
+        urg = a.get("urgency_level") or "Low"
+        if urg in by_urgency:
+            by_urgency[urg] += 1
+        cond = a.get("predicted_condition") or "General Consultation"
+        by_condition[cond] = by_condition.get(cond, 0) + 1
+
+    for t in triage:
+        cond = t.get("predicted_condition")
+        if cond:
+            by_condition[cond] = by_condition.get(cond, 0) + 1
+
+    return {
+        "total_appointments": len(appts),
+        "confirmed_count": sum(1 for a in appts if a["status"] == "Confirmed"),
+        "completed_count": sum(1 for a in appts if a["status"] == "Completed"),
+        "total_triage_assessments": len(triage),
+        "total_patients": total_patients,
+        "by_area": sorted(by_area.items(), key=lambda x: x[1], reverse=True),
+        "by_condition": sorted(by_condition.items(), key=lambda x: x[1], reverse=True)[:6],
+        "by_urgency": by_urgency,
+        "appointments": appts,
+    }
+
+
 if __name__ == "__main__":
     init_db()
-    res = get_doctors()
-    print(f"Database initialized at {DB_PATH}")
-    print(f"Seeded {len(res['doctors'])} Mumbai hospitals/clinics across {len(MUMBAI_LOCATIONS)} pincode zones.")
+    print(f"Database ready at {DB_PATH}")

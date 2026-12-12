@@ -1,6 +1,10 @@
 """MedAssist conversational triage engine (runs offline with ML predictions + symptom NLP)."""
 
+import json
+import os
 import re
+import urllib.error
+import urllib.request
 
 # Map natural everyday phrases to the model's exact 45 symptom keys
 SYNONYM_MAP = {
@@ -98,6 +102,29 @@ def extract_symptoms(text: str, valid_keys: set[str]) -> list[str]:
                     found.append(key)
                 break
     return found
+
+
+def _ask_gemini_optional(message: str, area: str) -> str | None:
+    """Optionally enhance general Q&A using GEMINI_API_KEY if configured; return None offline."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+    prompt = (
+        "You are MedAssist, a concise, empathetic medical triage assistant for Mumbai patients. "
+        f"Patient selected area: {area or 'Mumbai'}. Keep answers under 70 words, share safe general precautions, "
+        "never prescribe prescription drugs, and advise calling 108 for emergencies.\n\n"
+        f"User question: {message}"
+    )
+    body = json.dumps({"contents": [{"parts": [{"text": prompt}]}]}).encode("utf-8")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={api_key}"
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            return f"{text}\n\n*(Enhanced with Gemini AI • Educational guidance only)*"
+    except (urllib.error.URLError, KeyError, IndexError, TimeoutError):
+        return None
 
 
 def build_chat_response(
@@ -204,6 +231,18 @@ def build_chat_response(
     merged = list(dict.fromkeys(context_symptoms + new_symptoms))
 
     if not merged:
+        gemini_reply = _ask_gemini_optional(text, area)
+        if gemini_reply:
+            return {
+                "reply": gemini_reply,
+                "detected_symptoms": [],
+                "ai_mode": "gemini",
+                "quick_replies": [
+                    "High fever & body ache",
+                    "Throbbing headache & nausea",
+                    "Show available doctors",
+                ],
+            }
         return {
             "reply": (
                 "I didn't catch a specific symptom from that. Could you describe what bothers you most? "

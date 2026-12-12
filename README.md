@@ -17,14 +17,18 @@ An interactive full-stack healthcare triage web application combining **+91 Mobi
    - Persistent top-left neighborhood selector with **One-Tap GPS Auto-Detect** and pincode/area search (`Andheri West 400053`, `Bandra West 400050`, `Powai 400076`, `Dadar 400014`, `Worli 400018`, `Lower Parel 400013`, `Colaba 400005`, `Borivali West 400092`).
    - Routes **26 verified Mumbai doctors/hospitals across 8 departments** prioritizing the patient's selected neighborhood.
 
-3. **5-Step Guided Symptom Checker (Random Forest ML)**
-   - Step-by-step guided triage covering primary concern, **45 symptoms**, severity (`Mild / Moderate / High`), duration, and red-flag screening.
+3. **5-Step Guided Symptom Checker & Interactive Mumbai Map**
+   - Step-by-step guided triage covering primary concern, **45 symptoms** (with **🎙️ Voice Input**), severity (`Mild / Moderate / High`), duration, and red-flag screening.
    - Powered by a **Random Forest Classifier** (`scikit-learn`) trained on 3,600 patient records across **12 conditions** (**99.86%** held-out test accuracy).
-   - Displays urgency guidance, **Nearby Verified Hospitals & Clinics**, neighborhood map, precautions, and **Download Triage Summary (PDF)**.
+   - Displays urgency guidance, **Nearby Verified Hospitals & Clinics**, an interactive **Leaflet + OpenStreetMap** map with clickable clinic pins, precautions, and **Download Triage Summary (PDF)**.
 
-4. **MedAssist AI Triage Chatbot & SQLite Health Records**
-   - Offline NLP triage chatbot detecting red flags and routing directly to nearby Mumbai specialists.
-   - Saves booked appointments (`MED-2026-XXXX`) per patient in SQLite (`medassist.db`) with cancellation and printable pre-visit tickets.
+4. **MedAssist AI Triage Chatbot, Vitals Log & Calendar Invites**
+   - Offline NLP triage chatbot (with optional **Gemini API** support via `GEMINI_API_KEY` and voice input) detecting red flags and routing directly to nearby Mumbai specialists.
+   - Saves booked appointments (`MED-2026-XXXX`), **Daily Vitals** (Temperature °F, BP, Heart Rate), and **Saved Triage History** per patient in SQLite (`medassist.db`), with downloadable **`.ics` Calendar Invites** and printable tickets.
+
+5. **Multilingual (`EN | MR | HI`) & Clinic Admin Dashboard**
+   - Instant **English, Marathi & Hindi** UI language switcher across login, navigation, wizard, and emergency alerts.
+   - **Clinic / Doctor Admin Dashboard** (`ADMIN-01` / `admin123`) showing KPI cards, Top Predicted Conditions & Mumbai Area charts, and live queue management (`Mark Completed`).
 
 ---
 
